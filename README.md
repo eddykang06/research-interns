@@ -25,7 +25,7 @@ editing your briefs.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/structure-dark.svg">
-    <img src="docs/structure-light.svg" width="100%" alt="You write briefs and push them to GitHub. The host job pulls them every 30 seconds and runs a lead agent and one agent per direction, each in its own git worktree; the lead steers them through their briefs and reads their notes. Direction agents submit Slurm jobs through the submit gate and push notes to their branches. You attach to talk to the lead.">
+    <img src="docs/structure-light.svg" width="100%" alt="You write briefs and push them to GitHub. The host job pulls them every 30 seconds and runs a lead agent and one agent per direction, each in its own git worktree; the lead steers them through notes of its own and reads theirs. Direction agents submit Slurm jobs through the submit gate and push notes to their branches. You attach to talk to the lead.">
   </picture>
 </p>
 
