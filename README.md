@@ -129,7 +129,7 @@ Other agents:
 
 | Agent | `AGENT_START` | `AGENT_RESUME` |
 |---|---|---|
-| Codex CLI | `codex --dangerously-bypass-approvals-and-sandbox` | `codex --dangerously-bypass-approvals-and-sandbox resume --last` |
+| Codex CLI | `codex --disable daemon_auto_start --dangerously-bypass-approvals-and-sandbox` | `codex --disable daemon_auto_start --dangerously-bypass-approvals-and-sandbox resume --last` |
 | Gemini CLI | `gemini --yolo -i` | `gemini --yolo --resume latest -i` |
 
 Agents run without permission prompts. The job gate and one branch per agent
