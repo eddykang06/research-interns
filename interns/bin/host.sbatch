@@ -78,7 +78,7 @@ nudge() {
   now=$(tmux capture-pane -p -t "=$s:" | cksum)
   if [[ $now == "${screen[$s]:-}" ]]; then idle[$s]=$(( ${idle[$s]:-0} + CYCLE )); else idle[$s]=0; fi
   screen[$s]=$now
-  # the pause: an Enter right after the text reads as part of a paste (Codex)
+  # type, pause, then Enter, as a person would: some agents read an instant Enter as part of a paste
   if (( idle[$s] >= NUDGE_MIN * 60 )); then tmux send-keys -t "=$s:" -l "$PROMPT"; sleep 1; tmux send-keys -t "=$s:" Enter; idle[$s]=0; log "nudged $s"; fi
 }
 
