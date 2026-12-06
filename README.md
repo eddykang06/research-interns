@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/demo.webp" width="100%" alt="Demo: a brief is written in a markdown editor and pushed. On the cluster, interns/bin/host starts the host job. The direction agent writes its first experiment and submits it. Asked to review it, the lead puts its fixes in notes to the agent, which reads them at its next turn. After the runs, the lead reports how the direction turned out and checks the result against the run log and the code.">
+  <img src="docs/demo.gif" width="100%" alt="Demo: a brief is written in a markdown editor and pushed. On the cluster, interns/bin/host starts the host job. The direction agent writes its first experiment and submits it. Asked to review it, the lead puts its fixes in notes to the agent, which reads them at its next turn. After the runs, the lead reports how the direction turned out and checks the result against the run log and the code.">
 </p>
 
 For each research direction, you write a short markdown file, a **brief**. Each
