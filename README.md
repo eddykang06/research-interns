@@ -39,7 +39,7 @@ keeping the project itself unchanged.
 In your project repo:
 
 ```bash
-git clone --depth 1 --branch v0.2.0 https://github.com/eddykang06/research-interns ~/research-interns
+git clone --depth 1 --branch v0.2.1 https://github.com/eddykang06/research-interns ~/research-interns
 ~/research-interns/install
 git add interns .gitignore && git commit -m "Add research-interns" && git push
 ```
