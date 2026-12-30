@@ -88,7 +88,8 @@ for rel in $RELEASES; do
   kept=$(keep); conf=$(sed 's#research/#interns/#g' "$D/ri.conf")
 
   out=$("$SRC/install") || fail "$rel: update failed: $out"
-  grep -qF "from an earlier version to $VERSION" <<< "$out" || fail "$rel: update did not report versions: $out"
+  # v0.2.1 records "unknown" when its archive copy has no git history, so that is also a prior version.
+  grep -qE "from (an earlier version|unknown) to " <<< "$out" && grep -qF "to $VERSION" <<< "$out" || fail "$rel: update did not report versions: $out"
   grep -qF "interns/VERSION" <<< "$out" || fail "$rel: update did not list what changed: $out"
   D=interns
   [[ ! -e research ]] || fail "$rel: research/ is left over"
