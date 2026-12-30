@@ -29,12 +29,15 @@ editing your briefs.
   </picture>
 </p>
 
-The setup works with any terminal agent (Claude Code, Codex, Gemini CLI, ...) and
-needs only Slurm, git 2.31+ and [tmux](https://github.com/tmux/tmux/wiki/Installing)
-on the cluster. It adds a single folder, `interns/`, to your project repo, while
-keeping the project itself unchanged.
+The setup works with any terminal agent (Claude Code, Codex, Gemini CLI, ...). It
+adds a single folder, `interns/`, to your project repo, while keeping the project
+itself unchanged.
 
-## Setup
+## Quick start
+
+On your laptop, the toolkit needs bash 3.2 or newer and git 2.31 or newer. On the
+cluster, it needs bash 4.0 or newer, git 2.31 or newer,
+[tmux](https://github.com/tmux/tmux/wiki/Installing) 2.1 or newer, and Slurm.
 
 In your project repo:
 
