@@ -4,8 +4,9 @@
 # agent, and checks that the update loses nothing of the project's: install
 # refuses uncommitted changes, keeps the project's files, replaces the
 # toolkit's, migrates old layouts, is idempotent and revertible, and the host
-# then runs the project's directions, keeping each agent's work. For the latest
-# release it also updates under a running host, whose agents must keep running.
+# then runs the project's directions, keeping each agent's work. For the newest
+# release that differs in its host code it also updates under a running host,
+# whose agents must keep running.
 set -euo pipefail
 
 SRC=$(cd "$(dirname "$0")/.." && pwd)
@@ -126,10 +127,11 @@ for rel in $RELEASES; do
   cd "$T"
 done
 
-# Under a running host: the latest release's host, with its lead and a direction
-# running, pulls an update pushed from another clone and reloads into this
-# version; the agents keep running and the new host starts new directions.
-rel=$(tail -n1 <<< "$RELEASES")
+# Under a running host: the newest release whose bin/ or config differs from this
+# version (an update that changes neither does not reload the host), running its
+# lead and a direction, pulls an update pushed from another clone and reloads into
+# this version; the agents keep running and the new host starts new directions.
+rel=$(for r in $RELEASES; do git -C "$SRC" diff --quiet "$r" HEAD -- interns/bin interns/ri.conf || echo "$r"; done | tail -n1)
 if [[ -d $T/rel/$rel/interns ]]; then
   project live; P=$PWD
   "$T/rel/$rel/install" > /dev/null
