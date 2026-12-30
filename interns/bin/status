@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# status
+# One line per direction from origin: its name, the brief's status, the note's
+# status, when its branch last moved and the note's result. Runs in any clone,
+# needs no Slurm and spends no agent tokens.
+set -uo pipefail
+. "$(dirname "$0")/lib.sh"
+
+cd "$MAIN" || exit 1
+timeout 20 git fetch -q origin 2>/dev/null || echo "could not fetch; showing what was last fetched" >&2
+git ls-tree --name-only "origin/$BASE" interns/directions/ | while read -r f; do
+  s=$(basename "$f" .md); [[ $f == *.md && $s != _* ]] || continue
+  b=$BRANCH_PREFIX$s n=interns/experiments/$s/README.md
+  printf '%-16s %-7s %-9s %-15s %s\n' "$s" "$(field "$s" status)" "$(field_on "$b" "$n" status)" \
+    "$(git log -1 --format=%cr "origin/$b" 2>/dev/null)" "$(field_on "$b" "$n" result)"
+done

@@ -44,10 +44,11 @@ minutes() {
   else echo $(( 10#$a )); fi
 }
 
-field() {  # field <direction> <key>: a frontmatter value of its brief on origin/$BASE
-  git show "origin/$BASE:interns/directions/$1.md" 2>/dev/null \
-    | sed -n "s/^$2:[[:space:]]*//p" | head -n1 | tr -d '\r"'"'" | sed 's/[[:space:]]*$//'
+field_on() {  # field_on <branch> <path> <key>: a frontmatter value of a file on origin/<branch>
+  git show "origin/$1:$2" 2>/dev/null \
+    | sed -n "s/^$3:[[:space:]]*//p" | head -n1 | tr -d '\r"'"'" | sed 's/[[:space:]]*$//'
 }
+field() { field_on "$BASE" "interns/directions/$1.md" "$2"; }  # field <direction> <key>: a brief's value
 
 # The direction whose worktree holds the current directory, if any.
 here_direction() {

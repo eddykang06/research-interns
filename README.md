@@ -73,6 +73,8 @@ receives the change as a diff at its next turn. The lead steers through
 `interns/lead/<direction>.md` instead, and where the two conflict, the agent
 follows you.
 
+**See how directions are doing.** `interns/bin/status` prints one line per direction from origin: the brief's and the note's status, when its branch last moved and the note's result. It runs in any clone, laptop included.
+
 **Talk to the agents.** On the cluster, run `interns/bin/attach` in the
 project's clone to talk to the lead agent. `Ctrl-b s` switches to any other
 agent and `Ctrl-b d` detaches. An agent that exits is restarted and resumes its
@@ -151,7 +153,7 @@ interns/
   directions/    your briefs
   lead/          the lead's notes to each direction
   templates/     the note template
-  bin/           host, attach, submit, news, open
+  bin/           host, attach, submit, news, open, status
 ```
 
 Each agent's branch adds its note, `interns/experiments/<direction>/README.md`,
