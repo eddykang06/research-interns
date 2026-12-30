@@ -1,7 +1,7 @@
 # Project notebook
 
-<!-- Agents read this file every turn and must follow it. Replace each TODO;
-keep it short and durable. -->
+<!-- Agents read this file every turn and must follow it. Replace each TODO.
+Keep it short and durable. -->
 
 ## Goal
 
@@ -15,7 +15,7 @@ TODO: what the project is trying to show, in a paragraph.
 
 ## Baselines
 
-Optional; delete this section if you don't need it. If filled in, every result
+Optional. Delete this section if you don't need it. If filled in, every result
 is compared against these, under this protocol, at matched compute.
 
 | name | what it is | command |
