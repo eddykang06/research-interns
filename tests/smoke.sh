@@ -202,4 +202,31 @@ grep -q "could not fetch" <<< "$out" || fail "status did not report a failed fet
 grep -qE '^demo +active +promising' <<< "$out" || fail "status did not show the last fetched state: $out"
 mv "$T/gone.git" "$T/origin.git"
 
+# Wake-ups: an agent is prompted once its screen is still and a job of its ended
+# or its instructions changed, not on a timer while a job is queued or running.
+# The fake squeue lists a job of demo while $T/job exists and counts its calls.
+# RI_CYCLE and RI_MINUTE shorten the loop: nudges come after 3 s, not 3 minutes.
+cat > "$T/fake/squeue" <<'SQ'
+#!/bin/sh
+case "$*" in *%j*) echo x >> "$HOME/squeue.calls"; [ -f "$HOME/job" ] && echo my-project-v2-demo--0101-0000--pilot ;; esac
+exit 0
+SQ
+echo NUDGE_MIN=3 >> "$T/My_Project.v2/interns/ri.local.conf"
+watch() {  # watch <seconds> <log pattern> [shell command]: run the host loop; the command runs once it has seen two cycles
+  : > "$T/squeue.calls"
+  (cd "$T/My_Project.v2" && RI_CYCLE=1 RI_MINUTE=1 SLURM_JOB_ID=7 exec interns/bin/host.sbatch > "$T/host.log" 2>&1) & local pid=$!
+  for _ in $(seq 50); do (( $(wc -l < "$T/squeue.calls") >= 2 )) && break; sleep 0.2; done
+  [[ -z ${3:-} ]] || eval "$3"
+  for _ in $(seq $(( $1 * 5 ))); do grep -q "$2" "$T/host.log" && break; sleep 0.2; done
+  kill "$pid"; grep -q "$2" "$T/host.log"
+}
+touch "$T/job"
+watch 8 "nudged demo" && fail "a queued job did not hold back the idle nudge: $(grep nudged "$T/host.log")"
+watch 8 "nudged demo: a job ended" "rm '$T/job'" || fail "a job's end did not wake the agent: $(tail -n3 "$T/host.log")"
+grep -q "nudged demo: idle" "$T/host.log" && fail "the idle nudge fired before the job's end"
+touch "$T/job"
+watch 8 "nudged demo: new instructions" 'push "steer" "echo Try more. >> interns/directions/demo.md"' || fail "a pushed brief edit did not wake the agent: $(tail -n3 "$T/host.log")"
+rm "$T/job"
+watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when idle: $(tail -n3 "$T/host.log")"
+
 echo "smoke test passed"
