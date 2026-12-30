@@ -33,7 +33,7 @@ for f in bin AGENTS.md templates; do
   rm -rf "${DST:?}/interns/$f"
   cp -R "$SRC/$f" "$DST/interns/$f"
 done
-cp -Rn "$SRC/." "$DST/interns/"
+for f in "$SRC"/*; do [[ -e $DST/interns/${f##*/} ]] || cp -R "$f" "$DST/interns/"; done
 echo "$VERSION" > "$DST/interns/VERSION"
 if [[ -n $NEW ]]; then
   name=$(basename "$DST" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' - | sed 's/^-*//; s/-*$//')

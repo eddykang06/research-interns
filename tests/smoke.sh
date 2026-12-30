@@ -26,7 +26,7 @@ git clone -q "$T/origin.git" "$T/My_Project.v2" 2>/dev/null
 cd "$T/My_Project.v2"
 git commit -q --allow-empty -m init && git push -q origin main
 
-"$SRC/install" > /dev/null
+[[ -z $("$SRC/install" 2>&1 >/dev/null) ]] || fail "a fresh install printed on stderr"
 grep -qx 'NAME=my-project-v2' interns/ri.conf || fail "install did not set a clean NAME"
 grep -qx '.wt/' .gitignore || fail "install did not update .gitignore"
 git add -A && git commit -q -m install
@@ -36,7 +36,8 @@ git add -A && git commit -q -m install
 mkdir interns/lead; sed 's/status: paused/status: active/' interns/directions/_example.md > interns/lead/ghost.md
 for f in interns/AGENTS.md interns/templates/experiment.md interns/README.md interns/ri.conf interns/directions/_example.md interns/lead/ghost.md; do echo "# local edit" >> "$f"; done
 git add -A && git commit -q -m "local edits"
-"$SRC/install" > /dev/null || fail "reinstall failed"
+err=$("$SRC/install" 2>&1 >/dev/null) || fail "reinstall failed: $err"
+[[ -z $err ]] || fail "a reinstall printed on stderr: $err"
 for f in AGENTS.md templates/experiment.md; do cmp -s "interns/$f" "$SRC/interns/$f" || fail "reinstall did not replace $f"; done
 for f in README.md ri.conf directions/_example.md lead/ghost.md; do tail -n1 "interns/$f" | grep -qx '# local edit' || fail "reinstall overwrote $f"; done
 brief() { sed "s/status: paused/status: $2/" interns/directions/_example.md > "interns/directions/$1.md"; }
@@ -101,7 +102,7 @@ grep -q "reloading" "$T/host.log" || fail "host did not reload after an update"
 [[ $(grep -c afterany "$T/sbatch.log") == $((n+1)) ]] || fail "reload queued another successor"
 [[ $(launches 5 | tail -n1) == "start demo" ]] || fail "reload relaunched an agent: $(tail -n2 "$T/agents.log")"
 update 'echo "if" >> interns/bin/host.sbatch'
-cycle "not reloading"
+cycle "typo.md"
 grep -q "not reloading" "$T/host.log" || fail "host loaded an update with a syntax error"
 if ! up lead || ! up demo; then fail "a broken update stopped the agents"; fi
 update "sed -i '\$d' interns/bin/host.sbatch"; git pull -q
