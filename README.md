@@ -72,7 +72,7 @@ experiment. Set `status: active` and push. An agent picks up the direction
 within a minute. To stop it, set `status: paused`.
 
 **Steer.** Edit a direction's brief or `interns/README.md` and push. The agent
-receives the change as a diff at its next turn. The lead steers through
+is prompted within a minute and receives the change as a diff. The lead steers through
 `interns/lead/<direction>.md` instead, and where the two conflict, the agent
 follows you.
 
@@ -127,7 +127,7 @@ Git plugin pulls and pushes for you on a timer.
 | `AGENT_START`, `AGENT_RESUME` | Claude Code | how to start a new agent, or resume one |
 | `MAX_MINUTES`, `MAX_MEM_GB`, `MAX_GPUS` | 720, 64, 1 | limits per job |
 | `MAX_JOBS` | 2 | queued or running jobs per direction |
-| `NUDGE_MIN` | 30 | idle minutes before an agent is prompted again |
+| `NUDGE_MIN` | 30 | idle minutes before an agent with no job is prompted again (0 turns all prompting off) |
 | `LEAD_CLUSTER` | set by the first `interns/bin/host` | the one cluster that runs the lead |
 
 Other agents:

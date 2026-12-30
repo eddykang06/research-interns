@@ -8,9 +8,11 @@
 # Every 30 seconds it fast-forwards the main checkout to origin/$BASE, then for
 # each brief interns/directions/<direction>.md with `status: active` meant for
 # this cluster, makes sure session <direction> runs the agent in .wt/<direction>
-# (opening the direction first if needed), and retypes $PROMPT if the agent's
-# screen has not changed for NUDGE_MIN minutes. Any other agent is stopped:
-# its brief was paused, deleted, renamed or moved to another cluster.
+# (opening the direction first if needed). It retypes $PROMPT once the agent's
+# screen is still and one of its jobs ended or AGENTS.md, README.md, its brief
+# or its lead notes changed, or after NUDGE_MIN still minutes with no job queued
+# or running. Any other agent is stopped: its brief was paused, deleted,
+# renamed or moved to another cluster.
 # When interns/bin/ or the config changes (an update pulled from origin), it
 # reloads itself in place: the agents keep running.
 # On start it queues its own successor, which runs once this job ends for any
@@ -19,7 +21,7 @@
 set -uo pipefail
 unset TMUX
 . interns/bin/lib.sh
-CYCLE=30   # seconds
+CYCLE=${RI_CYCLE:-30}   # seconds; the smoke test shortens it
 
 if [[ -z ${RI_RELOADED:-} ]]; then   # job start; a reload keeps the job as it is
   others=$(squeue -h -u "$USER" -n "$NAME-host" -t RUNNING -o %i | grep -vx "$SLURM_JOB_ID" || true)
@@ -71,15 +73,28 @@ parses() { local f; for f in "$RI_BIN"/host.sbatch "$RI_BIN"/lib.sh "$MAIN"/inte
 VERSION=$(version)
 
 STARTED=$(git rev-parse --path-format=absolute --git-path ri-lead-started)
-declare -A screen idle   # per agent: last screen checksum, seconds unchanged
+# nudge <direction>: retype $PROMPT once its screen has been still for a cycle and
+# one of its jobs ended or its instructions changed, or once it has been still
+# NUDGE_MIN minutes with no job queued or running.
+declare -A screen still jobs ins due   # per agent
+QUEUE='' TREE=''
 nudge() {
-  local s=$1 now
+  local s=$1 now n i t
   (( NUDGE_MIN > 0 )) || return
+  printf -v t '%(%s)T' -1
   now=$(tmux capture-pane -p -t "=$s:" | cksum)
-  if [[ $now == "${screen[$s]:-}" ]]; then idle[$s]=$(( ${idle[$s]:-0} + CYCLE )); else idle[$s]=0; fi
-  screen[$s]=$now
+  [[ $now == "${screen[$s]:-}" ]] || { screen[$s]=$now; still[$s]=$t; }
+  n=$(grep -c "^$NAME-$s--" <<< "$QUEUE")
+  i=$(grep -E $'\tinterns/(AGENTS|README|directions/'"$s"'|lead/'"$s"$')\.md$' <<< "$TREE")
+  (( n < ${jobs[$s]:-0} )) && due[$s]="a job ended"
+  [[ -n ${ins[$s]+x} && $i != "${ins[$s]}" ]] && due[$s]="new instructions"
+  jobs[$s]=$n ins[$s]=$i
+  (( t - still[$s] >= CYCLE )) || return
+  (( n == 0 && t - still[$s] >= NUDGE_MIN * ${RI_MINUTE:-60} )) && : "${due[$s]:=idle}"
+  [[ -n ${due[$s]:-} ]] || return
   # type, pause, then Enter, as a person would: some agents read an instant Enter as part of a paste
-  if (( idle[$s] >= NUDGE_MIN * 60 )); then tmux send-keys -t "=$s:" -l "$PROMPT"; sleep 1; tmux send-keys -t "=$s:" Enter; idle[$s]=0; log "nudged $s"; fi
+  tmux send-keys -t "=$s:" -l "$PROMPT"; sleep 1; tmux send-keys -t "=$s:" Enter
+  log "nudged $s: ${due[$s]}"; unset "due[$s]"; still[$s]=$t
 }
 
 while true; do
@@ -91,6 +106,8 @@ while true; do
     log "not reloading: a syntax error in interns/bin or the config"
   fi
   active=" "
+  q=$(squeue -h -u "$USER" -o %j) && QUEUE=$q   # keep the last answer if squeue fails
+  TREE=$(git ls-tree -r "origin/$BASE" interns/)
   lead=$(git show "origin/$BASE:interns/ri.conf" | sed -n 's/^LEAD_CLUSTER=//p' | tr -d '\r')
   if [[ $lead == "$CLUSTER" ]]; then   # one lead per project
     active+="lead "
