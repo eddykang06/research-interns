@@ -185,4 +185,21 @@ news; [[ -z $out ]] || fail "news reported deleted notes: $out"
 push "renote" 'note demo "start over"'
 news; has "### interns/lead/demo.md (full text)" "notes written again were not shown in full"; hasnt "use 5 seeds" "old notes came back"
 
+# status prints one line per direction from origin: the brief's and the note's
+# status, the note's result, and paused briefs as paused. Files starting with _
+# are skipped. A failed fetch says so on stderr and still shows the last fetch.
+push "nap" 'sed "s/status: active/status: paused/" interns/directions/demo.md > interns/directions/nap.md'
+mkdir -p interns/experiments/demo
+printf -- '---\nstatus: promising\nresult: 0.412 val loss vs 0.455 baseline\n---\n' > interns/experiments/demo/README.md
+git add -A interns && git commit -q -m "note" && git push -q origin HEAD:agent/demo
+out=$(interns/bin/status 2>&1) || fail "status failed: $out"
+grep -qE '^demo +active +promising .*0.412 val loss vs 0.455 baseline$' <<< "$out" || fail "status did not show the promising note: $out"
+grep -qE '^nap +paused' <<< "$out" || fail "status did not show a paused brief as paused: $out"
+grep -q _example <<< "$out" && fail "status listed the example brief: $out"
+mv "$T/origin.git" "$T/gone.git"
+out=$(interns/bin/status 2>&1) || fail "status failed without origin: $out"
+grep -q "could not fetch" <<< "$out" || fail "status did not report a failed fetch: $out"
+grep -qE '^demo +active +promising' <<< "$out" || fail "status did not show the last fetched state: $out"
+mv "$T/gone.git" "$T/origin.git"
+
 echo "smoke test passed"
