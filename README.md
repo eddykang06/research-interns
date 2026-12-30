@@ -25,7 +25,7 @@ editing your briefs.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/structure-dark.svg">
-    <img src="assets/structure-light.svg" width="100%" alt="You write briefs and push them to GitHub. The host job pulls them every 30 seconds and runs a lead agent and one agent per direction, each in its own git worktree; the lead steers them through notes of its own and reads theirs. Direction agents submit Slurm jobs through the submit gate and push notes to their branches. You attach to talk to the lead.">
+    <img src="assets/structure-light.svg" width="100%" alt="You write briefs and push them to GitHub. The host job pulls them every 30 seconds and runs a lead agent and one agent per direction, each in its own git worktree. The lead steers them through notes of its own and reads theirs. Direction agents submit Slurm jobs through the submit gate and push notes to their branches. You attach to talk to the lead.">
   </picture>
 </p>
 
@@ -104,7 +104,7 @@ update, revert that commit.
 
 **Restart or stop.** The host job keeps a successor queued, so it comes back on
 its own after a time limit or node failure. Rerun `interns/bin/host` only to
-change the host job's partition, time or resources; it replaces the job, and
+change the host job's partition, time or resources. It replaces the job, and
 the agents resume once the new one starts. To stop everything,
 `scancel -n <NAME>-host`.
 
@@ -118,7 +118,7 @@ Git plugin pulls and pushes for you on a timer.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `NAME`, `BASE` | set by `install` | short project name; the branch you write briefs on |
+| `NAME`, `BASE` | set by `install` | short project name and the branch you write briefs on |
 | `AGENT_START`, `AGENT_RESUME` | Claude Code | how to start a new agent, or resume one |
 | `MAX_MINUTES`, `MAX_MEM_GB`, `MAX_GPUS` | 720, 64, 1 | limits per job |
 | `MAX_JOBS` | 2 | queued or running jobs per direction |
