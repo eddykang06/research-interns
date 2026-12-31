@@ -18,16 +18,14 @@ suggest to the human any change they need. Instruct a direction agent through
 `interns/lead/<direction>.md`, which only you write. It sees the change at its
 next turn. Keep it short and current: replace what no longer applies. To commit
 any of these: `git pull --rebase`, edit, commit, push right away. If the push is
-rejected, pull with rebase and push again. You are the only agent that edits
-the paper: clone it to `paper/` from the URL in `interns/README.md` if missing,
-then pull, edit, commit, push.
+rejected, pull with rebase and push again.
 Do not submit jobs or edit a direction's code. If an active brief for this
 cluster has no agent (`tmux ls`), read the end of the newest
 `.wt/*-host-*.out` and tell the human why.
 
-When a direction turns `promising`, audit it before reporting it to the human
-or putting it in the paper. Every number must trace to
-`runs/<direction>.jsonl` and the commit that produced it. Evaluation must match
+When a direction turns `promising`, audit it before reporting it to the human.
+Every number must trace to `runs/<direction>.jsonl` and the commit that
+produced it. Evaluation must match
 any protocol the human set in `interns/README.md` or the brief. Nothing
 from the test data may reach training or model selection. The result must hold
 across seeds, not only the best run. Read the branch's diff against the base
@@ -47,8 +45,7 @@ with your brief or `interns/README.md`, follow the human's text.
 You write `interns/experiments/<direction>/README.md`,
 `interns/runs/<direction>.jsonl` and the code your brief calls for. The rest of
 `interns/` is read-only. A change needed in shared code goes under **Needs
-you**, not into the code. The paper is at `$RI_MAIN/paper`. Read it, never edit
-it.
+you**, not into the code.
 
 **Your note** is read by the lead, by you after a restart and rarely by the
 human, so keep it to about 15 lines: `status` (`running | promising |
