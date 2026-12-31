@@ -241,9 +241,10 @@ mv "$T/gone.git" "$T/origin.git"
 # RI_CYCLE and RI_MINUTE shorten the loop: nudges come after 3 s, not 3 minutes.
 cat > "$T/fake/squeue" <<'SQ'
 #!/bin/sh
-case "$*" in *%j*) echo x >> "$HOME/squeue.calls"; [ -f "$HOME/job" ] && echo my-project-v2-demo--0101-0000--pilot ;; esac
+case "$*" in *%j*) echo x >> "$HOME/squeue.calls"; [ -f "$HOME/job" ] && { case "$*" in *%i*) printf '99 ';; esac; echo my-project-v2-demo--0101-0000--pilot; } ;; esac
 exit 0
 SQ
+printf '#!/bin/sh\necho "$@" >> "$HOME/scancel.log"; rm -f "$HOME/job"\n' > "$T/fake/scancel"; chmod +x "$T/fake/scancel"
 echo NUDGE_MIN=3 >> "$T/My_Project.v2/interns/ri.local.conf"
 watch() {  # watch <seconds> <log pattern> [shell command]: run the host loop; the command runs once it has seen two cycles
   : > "$T/squeue.calls"
@@ -289,5 +290,11 @@ for _ in $(seq 50); do grep -q "crashy exited right after starting" "$T/host.log
 sleep 1.5; [[ $(starts) == 1 ]] || fail "a crashing agent was restarted within its hold: $(grep crashy "$T/agents.log")"
 for _ in $(seq 50); do (( $(starts) >= 2 )) && break; sleep 0.2; done
 kill "$pid"; [[ $(starts) == 2 ]] || fail "a held agent was not started again after its hold: $(grep crashy "$T/agents.log")"
+
+# A direction whose brief moved to another cluster has its jobs here cancelled.
+touch "$T/job"
+push "move demo" "sed -i 's/^cluster:.*/cluster: elsewhere/' interns/directions/demo.md"
+watch 8 "cancelled demo's jobs here: it moved to elsewhere" || fail "a moved direction's jobs were not cancelled: $(tail -n3 "$T/host.log")"
+[[ $(cat "$T/scancel.log") == 99 ]] || fail "scancel was not given the job: $(cat "$T/scancel.log")"
 
 echo "smoke test passed"

@@ -142,6 +142,10 @@ while true; do
     [[ $s =~ ^[a-z0-9][a-z0-9-]*$ ]] || { tell "ignoring $f: use lowercase letters, digits and hyphens"; continue; }
     st=$(field "$s" status) c=$(field "$s" cluster)
     [[ $st == active || $st == paused ]] || tell "ignoring $f: status is '$st', not active or paused"
+    if [[ $st == active && -n $c && $c != "$CLUSTER" && $QUEUE == *"$NAME-$s--"* ]]; then   # moved: its jobs here would be orphaned
+      squeue -h -u "$USER" -o '%i %j' | awk -v p="$NAME-$s--" 'index($2, p) == 1 {print $1}' | xargs -r scancel
+      log "cancelled $s's jobs here: it moved to $c"
+    fi
     [[ (-z $c || $c == "$CLUSTER") && $st == active ]] || continue
     active+="$s "
     start "$s" && nudge "$s"
