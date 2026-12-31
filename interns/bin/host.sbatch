@@ -87,13 +87,14 @@ VERSION=$(version)
 STARTED=$(git rev-parse --path-format=absolute --git-path ri-lead-started)
 # nudge <direction>: retype $PROMPT once its screen has been still for a cycle and
 # one of its jobs ended or its instructions changed, or once it has been still
-# NUDGE_MIN minutes with no job queued or running.
-declare -A screen still jobs ins due   # per agent
+# NUDGE_MIN minutes with no job queued or running. Each idle nudge that brings no
+# commit or job doubles that wait, up to 16 times NUDGE_MIN.
+declare -A screen still jobs ins due idle head   # per agent; idle: how many idle nudges in a row, head: its branch's last commit
 STATE=$(git rev-parse --path-format=absolute --git-path ri-state)
 [[ -z ${RI_RELOADED:-} ]] || . "$STATE"   # a reload keeps pending wake-ups: no change goes unseen across it
 QUEUE='' TREE=''
 nudge() {
-  local s=$1 now n i t
+  local s=$1 now n i t b
   (( NUDGE_MIN > 0 )) || return
   printf -v t '%(%s)T' -1
   now=$(tmux capture-pane -p -t "=$s:" | cksum)
@@ -102,13 +103,17 @@ nudge() {
   i=$(grep -E $'\tinterns/(AGENTS|README|directions/'"$s"'|lead/'"$s"$')\.md$' <<< "$TREE")
   (( n < ${jobs[$s]:-0} )) && due[$s]="a job ended"
   [[ -n ${ins[$s]+x} && $i != "${ins[$s]}" ]] && due[$s]="new instructions"
-  jobs[$s]=$n ins[$s]=$i
+  b=$(git rev-parse -q --verify "origin/$BRANCH_PREFIX$s")
+  [[ $n == 0 && $b == "${head[$s]:-}" ]] || idle[$s]=0
+  jobs[$s]=$n ins[$s]=$i head[$s]=$b
   (( t - still[$s] >= CYCLE )) || return
-  (( n == 0 && t - still[$s] >= NUDGE_MIN * ${RI_MINUTE:-60} )) && : "${due[$s]:=idle}"
+  (( n == 0 && t - still[$s] >= (NUDGE_MIN << ${idle[$s]:-0}) * ${RI_MINUTE:-60} )) && : "${due[$s]:=idle}"
   [[ -n ${due[$s]:-} ]] || return
   # type, pause, then Enter, as a person would: some agents read an instant Enter as part of a paste
   tmux send-keys -t "=$s:" -l "$PROMPT"; sleep 1; tmux send-keys -t "=$s:" Enter
-  log "nudged $s: ${due[$s]}"; unset "due[$s]"; still[$s]=$t
+  log "nudged $s: ${due[$s]}"
+  if [[ ${due[$s]} == idle ]]; then (( idle[$s] += idle[$s] < 4 )); else idle[$s]=0; fi
+  unset "due[$s]"; still[$s]=$t
 }
 
 while true; do
@@ -116,7 +121,7 @@ while true; do
   git merge -q --ff-only "origin/$BASE" 2>/dev/null || tell "cannot fast-forward $MAIN to origin/$BASE; updates wait until it can"
   if [[ $(version) != "$VERSION" ]]; then
     VERSION=$(version)
-    parses && { log "reloading: interns/ changed"; declare -p screen still jobs ins due > "$STATE"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
+    parses && { log "reloading: interns/ changed"; declare -p screen still jobs ins due idle head > "$STATE"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
     log "not reloading: a syntax error in interns/bin or the config"
   fi
   active=" "

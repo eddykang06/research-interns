@@ -265,6 +265,17 @@ grep -q reloading "$T/host.log" || fail "the update did not reload the host"
 rm "$T/job"
 watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when idle: $(tail -n3 "$T/host.log")"
 
+# Idle nudges back off: with NUDGE_MIN 3 s the first idle nudge comes after 3 s
+# and the next, whose count starts after the prompt echoes, not before 7 s.
+nudges() { grep -c "nudged demo: idle" "$T/host.log" || :; }
+: > "$T/squeue.calls"
+(cd "$T/My_Project.v2" && RI_CYCLE=1 RI_MINUTE=1 SLURM_JOB_ID=7 exec interns/bin/host.sbatch > "$T/host.log" 2>&1) & pid=$!
+for _ in $(seq 100); do (( $(nudges) >= 1 )) && break; sleep 0.2; done
+(( $(nudges) == 1 )) || { kill "$pid"; fail "no first idle nudge"; }
+sleep 6; (( $(nudges) == 1 )) || { kill "$pid"; fail "an idle nudge came again before the doubled wait"; }
+for _ in $(seq 100); do (( $(nudges) >= 2 )) && break; sleep 0.2; done
+kill "$pid"; (( $(nudges) == 2 )) || fail "no second idle nudge after the doubled wait"
+
 # An agent that exits right after starting is held for NUDGE_MIN minutes (3 s here)
 # before its next start, instead of relaunching every cycle.
 for a in START RESUME; do
