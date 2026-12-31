@@ -109,9 +109,7 @@ the toolkit's files (`bin/`, `AGENTS.md`, `templates/`) and keeps yours
 `interns/README.md`, not `AGENTS.md`. Commit and push what it changed: within
 a minute each host job reloads itself, and the agents keep running. Tools they
 run from their worktrees use the host's updated copy at once. To undo an
-update, revert that commit. Agents that submit jobs must now commit the script
-and the code first: `submit` refuses otherwise, and a running host job picks
-this up within a minute.
+update, revert that commit.
 
 **Restart or stop.** The host job keeps a successor queued, so it comes back on
 its own after a time limit or node failure. Rerun `interns/bin/host` only to
@@ -172,7 +170,8 @@ and its run log, `interns/runs/<direction>.jsonl`, one line per run.
 
 `interns/bin/submit` ties every job to a commit. It refuses a script that is
 not committed or code with uncommitted changes (everything except
-`interns/runs`, `interns/directions`, `interns/lead` and the notes), appends the
+the run logs, notes, briefs and the lead's notes, the project notebook, `ri.conf`
+and the toolkit's own files in `interns/`), appends the
 job id, full commit, script, job name and UTC time to the direction's
 `interns/runs/<direction>.jsonl`, and prints the short commit. The job itself
 stops at start if its code differs from that commit. Each result line the code

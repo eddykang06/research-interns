@@ -195,14 +195,18 @@ line=$(tail -n1 interns/runs/demo.jsonl)
 for f in '"job":42' "\"commit\":\"$(git rev-parse HEAD)\"" '"script":"run.sbatch"' '"name":"my-project-v2-demo--' '"submitted":"20'; do
   grep -qF "$f" <<< "$line" || fail "run line lacks $f: $line"
 done
+# The guard sits after the #SBATCH header, where Slurm still reads the limits, and before the first command.
+cmp -s <(head -n3 "$T/sbatch.in") <(head -n3 run.sbatch) || fail "sbatch did not receive the header first"
+grep -q 'diff --quiet' <(sed -n 4p "$T/sbatch.in") || fail "the guard is not the line after the header"
+cmp -s <(sed -n '5,$p' "$T/sbatch.in") <(sed -n '4,$p' run.sbatch) || fail "the guard changed the script's commands"
 [[ $(bash "$T/sbatch.in") == ran ]] || fail "the job did not run on the committed code"
-echo "note" >> interns/experiments/demo/README.md
+echo "note" >> interns/experiments/demo/README.md; echo "rule" >> interns/README.md
 [[ $(bash "$T/sbatch.in") == ran ]] || fail "a note edit stopped the job"
 echo "v3" > train.py
 out=$(bash "$T/sbatch.in" 2>&1) && fail "the job ran after a code edit"
 grep -q "code changed since commit" <<< "$out" || fail "the job did not say why it stopped: $out"
-git checkout -q -- train.py interns/experiments/demo/README.md
-bad() { if DESC=x interns/bin/submit bad.sbatch > /dev/null 2>&1; then fail "submit accepted: $1"; fi; }
+git checkout -q -- train.py interns/experiments/demo/README.md interns/README.md
+bad() { git add bad.sbatch; git commit -q --allow-empty -m bad; if DESC=x interns/bin/submit bad.sbatch > /dev/null 2>&1; then fail "submit accepted: $1"; fi; }
 for h in "--mem=8G" "--time=13:00:00|--mem=8G" "--time=60|--mem=100G" "--time=60|--mem=8G|--array=1-2" \
          "--time=0|--mem=8G" "--time=60|--mem=0" "--time=60|--mem=8G --time=13:00:00" "--time=13:00:00 # 1 h|--mem=8G" \
          "--time=60|--mem=8G|--gres=gpu:2,vram:48G" "--time=60|--mem=8G|--gres=gpu:l40s:2" "--time=60|--mem=8G|--gres=vram:48G,gpu:2" \
