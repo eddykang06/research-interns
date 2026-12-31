@@ -9,7 +9,8 @@ SRC=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 unset TMUX   # else tmux ignores TMUX_TMPDIR and uses the caller's server
 export HOME=$T PATH="$T/fake:$PATH" TMUX_TMPDIR=$T
-trap 'tmux -L my-project-v2 kill-server 2>/dev/null || :; rm -rf "$T"' EXIT
+# Host loops outlive the script that started them, so every exit kills them.
+trap 'kill $(jobs -p) 2>/dev/null || :; tmux -L my-project-v2 kill-server 2>/dev/null || :; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 mkdir "$T/fake"
