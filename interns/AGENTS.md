@@ -57,6 +57,12 @@ sections. Results come from `runs/<direction>.jsonl` only, which training code
 appends to. Replace superseded text. It is not a diary. Commit and push each
 completed turn.
 
+**Plan.** While your brief's `status` is `plan`, submit nothing (`submit`
+refuses). Write the design under **Next** in your note: the exact change,
+command, seeds and compute. Push and wait. The human setting `active` approves
+it and wakes you through the new-instructions prompt. If it goes back to `plan`,
+submit no new jobs.
+
 **Compute.** Nothing runs on the node you are on, not even a quick test. Every
 job goes through `DESC="<a few words>" interns/bin/submit <script.sbatch>` from
 your worktree, never `sbatch` directly. It is approved automatically. It refuses

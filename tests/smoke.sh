@@ -149,6 +149,13 @@ CLUSTER=elsewhere cycle "stopped lead"   # a second cluster runs no lead
 up lead && fail "a cluster other than LEAD_CLUSTER kept the lead"
 [[ $(launches 10 | wc -l) == 10 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"
 
+# A plan brief gets an agent like an active one (it designs, submit refuses).
+brief drafted plan; git add -A && git commit -q -m drafted && git push -q origin main
+cycle "started drafted"
+up drafted || fail "host did not start the agent of a plan brief"
+tmux -L my-project-v2 kill-session -t =drafted
+git rm -q interns/directions/drafted.md && git commit -q -m undrafted && git push -q origin main
+
 # Two clusters opening one direction: the push that loses removes its worktree
 # and branch and fails, and a win commits a message naming its cluster. A
 # pre-receive hook stands in for the cluster that pushed first.
@@ -174,6 +181,14 @@ for h in "--time=60  # not -t 13:00:00 nor --time=99999|--mem=8G # peak 5G" "--t
          "--time=60|--mem=8G|--gres=gpu:l40s:1" "--time=60|--mem=8G|--gres=vram:48G,gpu:1" "--time=60|--mem=8G|--gres=gpu"; do
   job "$h" > ok.sbatch; DESC=ok interns/bin/submit ok.sbatch > /dev/null 2>&1 || fail "submit refused: $h"
 done
+# Under plan or paused, submit refuses and names the status; active runs again.
+for st in plan paused; do
+  update "sed -i 's/^status: .*/status: $st/' interns/directions/demo.md"
+  out=$(DESC=ok interns/bin/submit ok.sbatch 2>&1) && fail "submit accepted a job under $st"
+  grep -q "status on origin/main is '$st'" <<< "$out" || fail "submit did not name the status $st: $out"
+done
+update "sed -i 's/^status: .*/status: active/' interns/directions/demo.md"
+DESC=ok interns/bin/submit ok.sbatch | grep -q 'submitted 42' || fail "submit refused after the brief was active again"
 SBATCH_TIMELIMIT=13:00:00 DESC=ok interns/bin/submit ok.sbatch > /dev/null
 grep -q 13:00:00 "$T/sbatch.log" && fail "submit passed SBATCH_TIMELIMIT through"
 bad() { if DESC=x interns/bin/submit bad.sbatch > /dev/null 2>&1; then fail "submit accepted: $1"; fi; }

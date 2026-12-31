@@ -69,7 +69,7 @@ first run for the project also makes this cluster the one that runs the lead.
 **Start a direction.** Copy `interns/directions/_example.md` to
 `interns/directions/<direction>.md` and describe the question and the first
 experiment. Set `status: active` and push. An agent picks up the direction
-within a minute. To stop it, set `status: paused`.
+within a minute. Set `status: plan` instead to have the agent write its design (the exact change, command, seeds and compute) under **Next** in its note and submit nothing. Read it, then set `active` to approve and the agent wakes and runs it. Setting `plan` again holds new jobs. To stop it, set `status: paused`.
 
 **Steer.** Edit a direction's brief or `interns/README.md` and push. The agent
 is prompted within a minute and receives the change as a diff. The lead steers through

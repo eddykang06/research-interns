@@ -3,7 +3,8 @@
 #
 # The only sanctioned path from an agent to the Slurm queue. Run it from a
 # direction's worktree. It refuses a job outside the limits in interns/ri.conf,
-# then submits it named after the direction. Agents run
+# then submits it named after the direction. It refuses everything unless the
+# brief's status on origin is active (not plan or paused). Agents run
 # without permission prompts, so these limits are the gate.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -15,6 +16,11 @@ SCRIPT="${1:-}"; shift || true
 command -v sbatch >/dev/null || die "sbatch not found; submit from a Slurm cluster"
 
 refuse() { echo "REFUSING: $*" >&2; exit 1; }
+
+# The researcher's word: only an active brief on origin may compute.
+timeout 20 git fetch -q origin 2>/dev/null || :
+ST=$(field "$S" status)
+[[ $ST == active ]] || refuse "the brief's status on origin/$BASE is '${ST:-none}', not active. Write the design under Next in your note, push and wait."
 
 # The header as Slurm reads it: #SBATCH lines up to the first command, without
 # trailing comments, split into words. Environment variables would override its

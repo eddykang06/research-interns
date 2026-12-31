@@ -6,7 +6,7 @@
 # main checkout if this is the project's LEAD_CLUSTER (read from origin/$BASE
 # each cycle), and relaunches any agent that has exited to its shell.
 # Every 30 seconds it fast-forwards the main checkout to origin/$BASE, then for
-# each brief interns/directions/<direction>.md with `status: active` meant for
+# each brief interns/directions/<direction>.md with `status: active` or `plan` meant for
 # this cluster, makes sure session <direction> runs the agent in .wt/<direction>
 # (opening the direction first if needed). It retypes $PROMPT once the agent's
 # screen is still and one of its jobs ended or AGENTS.md, README.md, its brief
@@ -152,17 +152,18 @@ while true; do
     [[ $f == *.md && $s != _* ]] || continue
     [[ $s =~ ^[a-z0-9][a-z0-9-]*$ ]] || { tell "ignoring $f: use lowercase letters, digits and hyphens"; continue; }
     st=$(field "$s" status) c=$(field "$s" cluster)
-    if [[ $lead == "$CLUSTER" && $st == active ]]; then   # the lead follows every cluster's directions
+    live=; [[ $st == active || $st == plan ]] && live=1   # plan: the agent designs and submits nothing
+    if [[ $lead == "$CLUSTER" && -n $live ]]; then   # the lead follows every cluster's directions
       v=$(field_on "$BRANCH_PREFIX$s" "interns/experiments/$s/README.md" status)
       [[ -n ${note[$s]+x} && $v != "${note[$s]}" && $v =~ ^(promising|blocked)$ ]] && due[lead]+="$s is now $v. "
       note[$s]=$v
     fi
-    [[ $st == active || $st == paused ]] || tell "ignoring $f: status is '$st', not active or paused"
-    if [[ $st == active && -n $c && $c != "$CLUSTER" && $QUEUE == *"$NAME-$s--"* ]]; then   # moved: its jobs here would be orphaned
+    [[ -n $live || $st == paused ]] || tell "ignoring $f: status is '$st', not active, plan or paused"
+    if [[ -n $live && -n $c && $c != "$CLUSTER" && $QUEUE == *"$NAME-$s--"* ]]; then   # moved: its jobs here would be orphaned
       squeue -h -u "$USER" -o '%i %j' | awk -v p="$NAME-$s--" 'index($2, p) == 1 {print $1}' | xargs -r scancel
       log "cancelled $s's jobs here: it moved to $c"
     fi
-    [[ (-z $c || $c == "$CLUSTER") && $st == active ]] || continue
+    [[ (-z $c || $c == "$CLUSTER") && -n $live ]] || continue
     active+="$s "
     start "$s" && nudge "$s"
   done < <(git ls-tree --name-only "origin/$BASE" interns/directions/)
