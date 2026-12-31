@@ -12,20 +12,10 @@ DST=$(git -C "${1:-.}" rev-parse --show-toplevel)
 VERSION=unknown
 [[ -e $SRC/../.git ]] && VERSION=$(git -C "$SRC" describe --tags --always --dirty)
 
-# v0.1 installed research/; it is now interns/.
-OLD=
-[[ ! -e $DST/interns && $(head -n1 "$DST/research/ri.conf" 2>/dev/null) == "# research-intern project config"* ]] && OLD=research
-
-dirty=$(git -C "$DST" status --porcelain -- interns ${OLD:+"$OLD"})
+dirty=$(git -C "$DST" status --porcelain -- interns)
 [[ -z $dirty ]] || { printf 'install: commit or stash your changes first:\n%s\n' "$dirty" >&2; exit 1; }
 
 edit() { sed -i.bak -E "$1" "$2" && rm "$2.bak"; }   # portable sed -i
-if [[ -n $OLD ]]; then
-  mv "$DST/research" "$DST/interns"
-  edit 's#(^|[^[:alnum:]_.~/-])research/#\1interns/#g' "$DST/interns/ri.conf"
-  [[ ! -f $DST/.gitignore ]] || edit 's#^research/ri\.local\.conf$#interns/ri.local.conf#' "$DST/.gitignore"
-fi
-
 NEW=$([[ -f $DST/interns/ri.conf ]] || echo 1)
 WAS=$(cat "$DST/interns/VERSION" 2>/dev/null || echo "an earlier version")
 mkdir -p "$DST/interns"
@@ -49,6 +39,6 @@ if [[ -n $NEW ]]; then
 the cluster run interns/bin/host from a clone of the project."
 else
   echo "Updated research-interns from $WAS to $VERSION in $DST:"
-  git -C "$DST" status --short -uall -- interns .gitignore ${OLD:+"$OLD"}
+  git -C "$DST" status --short -uall -- interns .gitignore
   echo "Commit and push it; each host job reloads within a minute. To undo, revert the commit."
 fi

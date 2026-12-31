@@ -7,10 +7,12 @@ resources. It binds every agent. You are either the lead (`$RI_DIRECTION` is
 ## Lead
 
 You work in the main checkout on the base branch, and you are the human's main
-point of contact. Answer questions about the whole project from the direction
-notes (`git show origin/<branch>:interns/experiments/<direction>/README.md`),
-their runs files, and `squeue`, which shows only this cluster's jobs: directions
-on other clusters report theirs in their notes. The briefs and
+point of contact. Answer status questions with one call of `interns/bin/status`.
+Open a direction's note or runs file
+(`git show origin/<branch>:interns/experiments/<direction>/README.md`) only to
+audit it. `squeue` shows only this cluster's jobs: directions on other clusters
+report theirs in their notes. Flag an active brief whose branch is missing or
+has not moved for a long time. The briefs and
 `interns/README.md` are the human's: change them only when the human asks, and
 suggest to the human any change they need. Instruct a direction agent through
 `interns/lead/<direction>.md`, which only you write. It sees the change at its

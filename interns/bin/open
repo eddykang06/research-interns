@@ -2,8 +2,9 @@
 # open <direction>
 # Opens a direction: branch <BRANCH_PREFIX><direction> off origin/$BASE, its
 # worktree .wt/<direction>, its experiment note and runs file, pushed to origin.
-# The host runs this for each new active brief; the existing remote branch acts as the lock,
-# so two clusters never open the same direction. If the branch exists and the
+# The host runs this for each new active brief; the remote branch acts as the lock:
+# of two clusters opening the same direction, the first push wins and the other
+# removes its copy. If the branch exists and the
 # brief is pinned to this cluster (`cluster:`), it is checked out again instead.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -34,6 +35,9 @@ sed "s|DIRECTION|$S|g" interns/templates/experiment.md \
 : > "interns/runs/$S.jsonl"
 [[ -z $SCRATCH ]] || mkdir -p "$SCRATCH/$S"
 git add "interns/experiments/$S/README.md" "interns/runs/$S.jsonl"
-git commit -q -m "$S: open direction"
-git push -q -u origin "$BRANCH"
+git commit -q -m "$S: open direction on ${CLUSTER:-$(hostname)}"   # a commit no other cluster makes
+git push -q -u origin "$BRANCH" || {   # another cluster pushed the branch first: it keeps the direction
+  cd "$MAIN"; git worktree remove --force "$WT/$S"; git branch -q -D "$BRANCH"
+  die "another cluster opened $S first"
+}
 echo "opened $BRANCH in $WT/$S"

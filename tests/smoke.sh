@@ -9,7 +9,8 @@ SRC=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 unset TMUX   # else tmux ignores TMUX_TMPDIR and uses the caller's server
 export HOME=$T PATH="$T/fake:$PATH" TMUX_TMPDIR=$T
-trap 'tmux -L my-project-v2 kill-server 2>/dev/null || :; rm -rf "$T"' EXIT
+# Host loops outlive the script that started them, so every exit kills them.
+trap 'kill $(jobs -p) 2>/dev/null || :; tmux -L my-project-v2 kill-server 2>/dev/null || :; rm -rf "$T"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 mkdir "$T/fake"
@@ -117,8 +118,9 @@ cycle "started demo"
 # branch is checked out and its agent starts fresh, also after .wt/ is lost.
 git push -q origin main:refs/heads/agent/taken
 brief taken active; git add -A && git commit -q -m taken && git push -q origin main
-cycle "cannot open taken"
-grep -q "cannot open taken: branch agent/taken already exists; to resume it here, set cluster: test" "$T/host.log" || fail "host did not report an open failure"
+cycle "taken runs on another cluster"
+grep -q "taken runs on another cluster; to move it here, set cluster: test" "$T/host.log" || fail "host did not report a direction held elsewhere"
+up taken && fail "host started a direction whose branch another cluster holds"
 sed -i 's/^cluster:$/cluster: test/' interns/directions/taken.md; git commit -qam pin && git push -q origin main
 cycle "started taken"
 [[ $(git -C .wt/taken branch --show-current) == agent/taken ]] || fail "open did not check out the existing branch"
@@ -128,11 +130,38 @@ cycle "started taken"
 up taken || fail "a direction whose worktree was lost was not reopened"
 [[ $(launches 9 | wc -l) == 9 ]] || fail "a reopened direction launched more than once"
 tmux -L my-project-v2 kill-session -t =taken
+# Work pushed to the branch from another cluster reaches the existing worktree
+# before its agent restarts.
+git clone -q -b agent/taken "$T/origin.git" "$T/other" && (cd "$T/other" && echo x > moved.txt && git add moved.txt && git commit -q -m "work elsewhere" && git push -q)
+rm -rf "$T/other"
+cycle "started taken"
+[[ -f .wt/taken/moved.txt ]] || fail "a restarted agent did not get the work pushed to its branch"
+tmux -L my-project-v2 kill-session -t =taken
 git rm -q interns/directions/taken.md && git commit -q -m untaken && git push -q origin main
+
+# A local commit in the main checkout stops it taking updates: the host says so.
+git commit -q --allow-empty -m stray; update 'echo "# x" >> interns/README.md'
+cycle "cannot fast-forward"
+grep -q "cannot fast-forward $PWD to origin/main" "$T/host.log" || fail "host did not report a main checkout that cannot update"
+git reset -q --hard HEAD~1 && git pull -q
 
 CLUSTER=elsewhere cycle "stopped lead"   # a second cluster runs no lead
 up lead && fail "a cluster other than LEAD_CLUSTER kept the lead"
-[[ $(launches 9 | wc -l) == 9 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"
+[[ $(launches 10 | wc -l) == 10 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"
+
+# Two clusters opening one direction: the push that loses removes its worktree
+# and branch and fails, and a win commits a message naming its cluster. A
+# pre-receive hook stands in for the cluster that pushed first.
+# shellcheck disable=SC2016  # expands in the fake or the watched command, not here
+printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/agent/race ] && exit 1; done; exit 0\n' > "$T/origin.git/hooks/pre-receive"
+chmod +x "$T/origin.git/hooks/pre-receive"
+brief race active; git add -A && git commit -q -m race && git push -q origin main
+out=$(interns/bin/open race 2>&1) && fail "open succeeded although its push lost"
+grep -q "another cluster opened race first" <<< "$out" || fail "open did not say it lost the race: $out"
+if [[ -d .wt/race ]] || git rev-parse -q --verify refs/heads/agent/race > /dev/null; then fail "a lost open left its worktree or branch"; fi
+rm "$T/origin.git/hooks/pre-receive"
+git rm -q interns/directions/race.md && git commit -q -m unrace && git push -q origin main
+git log -1 --format=%s origin/agent/demo | grep -qx "demo: open direction on test" || fail "open's commit did not name its cluster"
 
 cd .wt/demo
 [[ -f interns/experiments/demo/README.md ]] || fail "open did not create the report"
@@ -185,6 +214,11 @@ news; [[ -z $out ]] || fail "news reported deleted notes: $out"
 push "renote" 'note demo "start over"'
 news; has "### interns/lead/demo.md (full text)" "notes written again were not shown in full"; hasnt "use 5 seeds" "old notes came back"
 
+# Tools run from a worktree are the main checkout's copy.
+echo 'echo main-copy-ran' >> "$T/My_Project.v2/interns/bin/status"
+interns/bin/status 2>&1 | grep -qx main-copy-ran || fail "a worktree ran its own, possibly stale, copy of a tool"
+git -C "$T/My_Project.v2" checkout -q interns/bin/status
+
 # status prints one line per direction from origin: the brief's and the note's
 # status, the note's result, and paused briefs as paused. Files starting with _
 # are skipped. A failed fetch says so on stderr and still shows the last fetch.
@@ -208,9 +242,11 @@ mv "$T/gone.git" "$T/origin.git"
 # RI_CYCLE and RI_MINUTE shorten the loop: nudges come after 3 s, not 3 minutes.
 cat > "$T/fake/squeue" <<'SQ'
 #!/bin/sh
-case "$*" in *%j*) echo x >> "$HOME/squeue.calls"; [ -f "$HOME/job" ] && echo my-project-v2-demo--0101-0000--pilot ;; esac
+case "$*" in *%j*) echo x >> "$HOME/squeue.calls"; [ -f "$HOME/job" ] && { case "$*" in *%i*) printf '99 ';; esac; echo my-project-v2-demo--0101-0000--pilot; } ;; esac
 exit 0
 SQ
+# shellcheck disable=SC2016  # expands in the fake or the watched command, not here
+printf '#!/bin/sh\necho "$@" >> "$HOME/scancel.log"; rm -f "$HOME/job"\n' > "$T/fake/scancel"; chmod +x "$T/fake/scancel"
 echo NUDGE_MIN=3 >> "$T/My_Project.v2/interns/ri.local.conf"
 watch() {  # watch <seconds> <log pattern> [shell command]: run the host loop; the command runs once it has seen two cycles
   : > "$T/squeue.calls"
@@ -226,7 +262,47 @@ watch 8 "nudged demo: a job ended" "rm '$T/job'" || fail "a job's end did not wa
 grep -q "nudged demo: idle" "$T/host.log" && fail "the idle nudge fired before the job's end"
 touch "$T/job"
 watch 8 "nudged demo: new instructions" 'push "steer" "echo Try more. >> interns/directions/demo.md"' || fail "a pushed brief edit did not wake the agent: $(tail -n3 "$T/host.log")"
+# A brief edit that arrives together with a toolkit update, which reloads the host, still wakes the agent.
+watch 8 "nudged demo: new instructions" 'push "steer, update" "echo More. >> interns/directions/demo.md; echo \"# u\" >> interns/bin/submit"' || fail "a reload lost a pending wake-up: $(tail -n3 "$T/host.log")"
+grep -q reloading "$T/host.log" || fail "the update did not reload the host"
 rm "$T/job"
 watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when idle: $(tail -n3 "$T/host.log")"
+
+# The lead is told when a direction's note turns promising or blocked, whichever
+# cluster it runs on, once its screen is still.
+# shellcheck disable=SC2016  # expands in the fake or the watched command, not here
+watch 10 "nudged lead: demo is now blocked. " 'git clone -q -b agent/demo "$T/origin.git" "$T/n" && (cd "$T/n" && sed -i "s/^status: promising/status: blocked/" interns/experiments/demo/README.md && git commit -qam blocked && git push -q); rm -rf "$T/n"' || fail "the lead was not told a direction turned blocked: $(tail -n3 "$T/host.log")"
+tmux -L my-project-v2 capture-pane -p -t =lead: | grep -qF "demo is now blocked. Follow interns/AGENTS.md." || fail "the lead's session did not get the message"
+
+# Idle nudges back off: with NUDGE_MIN 3 s the first idle nudge comes after 3 s
+# and the next, whose count starts after the prompt echoes, not before 7 s.
+nudges() { grep -c "nudged demo: idle" "$T/host.log" || :; }
+: > "$T/squeue.calls"
+(cd "$T/My_Project.v2" && RI_CYCLE=1 RI_MINUTE=1 SLURM_JOB_ID=7 exec interns/bin/host.sbatch > "$T/host.log" 2>&1) & pid=$!
+for _ in $(seq 100); do (( $(nudges) >= 1 )) && break; sleep 0.2; done
+(( $(nudges) == 1 )) || { kill "$pid"; fail "no first idle nudge"; }
+sleep 6; (( $(nudges) == 1 )) || { kill "$pid"; fail "an idle nudge came again before the doubled wait"; }
+for _ in $(seq 100); do (( $(nudges) >= 2 )) && break; sleep 0.2; done
+kill "$pid"; (( $(nudges) == 2 )) || fail "no second idle nudge after the doubled wait"
+
+# An agent that exits right after starting is held for NUDGE_MIN minutes (3 s here)
+# before its next start, instead of relaunching every cycle.
+for a in START RESUME; do
+  # shellcheck disable=SC2016  # expands in the agent's shell, not here
+  printf 'AGENT_%s="echo %s \$RI_DIRECTION >> %s/agents.log; if [ \$RI_DIRECTION = crashy ]; then true; else sleep 600; fi #"\n' $a ${a,,} "$T"
+done >> "$T/My_Project.v2/interns/ri.local.conf"
+push "crashy" 'brief crashy active'
+starts() { grep -c "^[a-z]* crashy" "$T/agents.log" || :; }
+(cd "$T/My_Project.v2" && RI_CYCLE=1 RI_MINUTE=1 SLURM_JOB_ID=7 exec interns/bin/host.sbatch > "$T/host.log" 2>&1) & pid=$!
+for _ in $(seq 50); do grep -q "crashy exited right after starting" "$T/host.log" && break; sleep 0.2; done
+sleep 1.5; [[ $(starts) == 1 ]] || fail "a crashing agent was restarted within its hold: $(grep crashy "$T/agents.log")"
+for _ in $(seq 50); do (( $(starts) >= 2 )) && break; sleep 0.2; done
+kill "$pid"; [[ $(starts) == 2 ]] || fail "a held agent was not started again after its hold: $(grep crashy "$T/agents.log")"
+
+# A direction whose brief moved to another cluster has its jobs here cancelled.
+touch "$T/job"
+push "move demo" "sed -i 's/^cluster:.*/cluster: elsewhere/' interns/directions/demo.md"
+watch 8 "cancelled demo's jobs here: it moved to elsewhere" || fail "a moved direction's jobs were not cancelled: $(tail -n3 "$T/host.log")"
+[[ $(cat "$T/scancel.log") == 99 ]] || fail "scancel was not given the job: $(cat "$T/scancel.log")"
 
 echo "smoke test passed"
