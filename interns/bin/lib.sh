@@ -18,6 +18,10 @@ set +a
 : "${LEAD_CLUSTER:=}" "${SCRATCH:=}"
 : "${HOST_PARTITION:=}" "${HOST_TIME:=}" "${HOST_CPUS:=2}" "${HOST_MEM:=8G}"
 
+# The code a job runs: the worktree without what agents and the lead write
+# while jobs are queued. submit pins a job to it.
+CODE=(. ':!interns/runs' ':!interns/experiments/*/README.md' ':!interns/directions' ':!interns/lead')
+
 WT="$MAIN/.wt"                      # one worktree per direction: .wt/<direction>
 HOSTFILE="$HOME/.ri/$NAME.host"     # node running this project's host job
 
