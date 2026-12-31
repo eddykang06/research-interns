@@ -139,6 +139,12 @@ cycle "started taken"
 tmux -L my-project-v2 kill-session -t =taken
 git rm -q interns/directions/taken.md && git commit -q -m untaken && git push -q origin main
 
+# A local commit in the main checkout stops it taking updates: the host says so.
+git commit -q --allow-empty -m stray; update 'echo "# x" >> interns/README.md'
+cycle "cannot fast-forward"
+grep -q "cannot fast-forward $PWD to origin/main" "$T/host.log" || fail "host did not report a main checkout that cannot update"
+git reset -q --hard HEAD~1 && git pull -q
+
 CLUSTER=elsewhere cycle "stopped lead"   # a second cluster runs no lead
 up lead && fail "a cluster other than LEAD_CLUSTER kept the lead"
 [[ $(launches 10 | wc -l) == 10 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"

@@ -103,7 +103,7 @@ nudge() {
 
 while true; do
   timeout 60 git fetch -q origin   # a hung fetch must not stall the loop
-  git merge -q --ff-only "origin/$BASE" 2>/dev/null
+  git merge -q --ff-only "origin/$BASE" 2>/dev/null || tell "cannot fast-forward $MAIN to origin/$BASE; updates wait until it can"
   if [[ $(version) != "$VERSION" ]]; then
     VERSION=$(version)
     parses && { log "reloading: interns/ changed"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
