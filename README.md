@@ -86,9 +86,12 @@ conversation.
 **Several clusters.** Add `cluster: <name>` to a brief to run it on one cluster
 only, and start a host job on each cluster. Each project has a single lead, on
 the cluster set in `LEAD_CLUSTER` (`interns/ri.conf`). Edit and push it to move
-the lead. The lead follows directions on every cluster through git. To move a
-direction, change its `cluster:` and push. The new cluster checks out its
-branch, and a fresh agent picks up exactly from its note.
+the lead. The lead follows directions on every cluster through git and is told when
+a direction turns promising or blocked. A direction without `cluster:` runs
+on the first cluster to open it, and the others skip it. To move a direction,
+change its `cluster:` and push. The old cluster cancels its jobs, the new one
+checks out the branch at its latest commit, and a fresh agent picks up exactly
+from its note.
 
 **Update.** Pick a version from
 [Releases](https://github.com/eddykang06/research-interns/releases), read its
@@ -104,7 +107,8 @@ git -C ~/research-interns checkout -q <version>
 the toolkit's files (`bin/`, `AGENTS.md`, `templates/`) and keeps yours
 (`README.md`, `ri.conf`, `directions/`, `lead/`), so put project rules in
 `interns/README.md`, not `AGENTS.md`. Commit and push what it changed: within
-a minute each host job reloads itself, and the agents keep running. To undo an
+a minute each host job reloads itself, and the agents keep running. Tools they
+run from their worktrees use the host's updated copy at once. To undo an
 update, revert that commit.
 
 **Restart or stop.** The host job keeps a successor queued, so it comes back on
@@ -127,7 +131,7 @@ Git plugin pulls and pushes for you on a timer.
 | `AGENT_START`, `AGENT_RESUME` | Claude Code | how to start a new agent, or resume one |
 | `MAX_MINUTES`, `MAX_MEM_GB`, `MAX_GPUS` | 720, 64, 1 | limits per job |
 | `MAX_JOBS` | 2 | queued or running jobs per direction |
-| `NUDGE_MIN` | 30 | idle minutes before an agent with no job is prompted again (0 turns all prompting off) |
+| `NUDGE_MIN` | 30 | idle minutes before an agent with no job is prompted again, doubled after each idle prompt that leads to nothing, up to 8 hours, and the wait before restarting an agent that crashes on start (0 turns all prompting off) |
 | `LEAD_CLUSTER` | set by the first `interns/bin/host` | the one cluster that runs the lead |
 
 Other agents:
