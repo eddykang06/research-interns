@@ -118,8 +118,9 @@ cycle "started demo"
 # branch is checked out and its agent starts fresh, also after .wt/ is lost.
 git push -q origin main:refs/heads/agent/taken
 brief taken active; git add -A && git commit -q -m taken && git push -q origin main
-cycle "cannot open taken"
-grep -q "cannot open taken: branch agent/taken already exists; to resume it here, set cluster: test" "$T/host.log" || fail "host did not report an open failure"
+cycle "taken runs on another cluster"
+grep -q "taken runs on another cluster; to move it here, set cluster: test" "$T/host.log" || fail "host did not report a direction held elsewhere"
+up taken && fail "host started a direction whose branch another cluster holds"
 sed -i 's/^cluster:$/cluster: test/' interns/directions/taken.md; git commit -qam pin && git push -q origin main
 cycle "started taken"
 [[ $(git -C .wt/taken branch --show-current) == agent/taken ]] || fail "open did not check out the existing branch"
@@ -134,6 +135,19 @@ git rm -q interns/directions/taken.md && git commit -q -m untaken && git push -q
 CLUSTER=elsewhere cycle "stopped lead"   # a second cluster runs no lead
 up lead && fail "a cluster other than LEAD_CLUSTER kept the lead"
 [[ $(launches 9 | wc -l) == 9 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"
+
+# Two clusters opening one direction: the push that loses removes its worktree
+# and branch and fails, and a win commits a message naming its cluster. A
+# pre-receive hook stands in for the cluster that pushed first.
+printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/agent/race ] && exit 1; done; exit 0\n' > "$T/origin.git/hooks/pre-receive"
+chmod +x "$T/origin.git/hooks/pre-receive"
+brief race active; git add -A && git commit -q -m race && git push -q origin main
+out=$(interns/bin/open race 2>&1) && fail "open succeeded although its push lost"
+grep -q "another cluster opened race first" <<< "$out" || fail "open did not say it lost the race: $out"
+[[ ! -d .wt/race ]] && ! git rev-parse -q --verify refs/heads/agent/race > /dev/null || fail "a lost open left its worktree or branch"
+rm "$T/origin.git/hooks/pre-receive"
+git rm -q interns/directions/race.md && git commit -q -m unrace && git push -q origin main
+git log -1 --format=%s origin/agent/demo | grep -qx "demo: open direction on test" || fail "open's commit did not name its cluster"
 
 cd .wt/demo
 [[ -f interns/experiments/demo/README.md ]] || fail "open did not create the report"

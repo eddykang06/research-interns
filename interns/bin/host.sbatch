@@ -58,6 +58,9 @@ start() {
   local s=$1 wt="$WT/$1" how=RESUME out
   if alive "$s"; then rm -f "$NEW/$s"; return; fi
   if [[ ! -d $wt ]]; then
+    if git show-ref -q "refs/remotes/origin/$BRANCH_PREFIX$s" && [[ $c != "$CLUSTER" ]]; then
+      tell "$s runs on another cluster; to move it here, set cluster: $CLUSTER in its brief"; return 1
+    fi
     out=$("$RI_BIN/open" "$s" 2>&1) || { tell "cannot open $s: $out"; return 1; }
     mkdir -p "$NEW" && touch "$NEW/$s"
   fi
