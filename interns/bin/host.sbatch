@@ -65,7 +65,8 @@ start() {
     mkdir -p "$NEW" && touch "$NEW/$s"
   fi
   [[ -f $NEW/$s ]] && how=START
-  git -C "$wt" merge -q --no-edit "origin/$BASE" || git -C "$wt" merge --abort
+  # a merge, not a fast-forward: the base merge below may already sit on this side
+  for b in "$BRANCH_PREFIX$s" "$BASE"; do git -C "$wt" merge -q --no-edit "origin/$b" || git -C "$wt" merge --abort; done
   launch "$s" "$wt" "$PROMPT" "$how"
 }
 

@@ -130,11 +130,18 @@ cycle "started taken"
 up taken || fail "a direction whose worktree was lost was not reopened"
 [[ $(launches 9 | wc -l) == 9 ]] || fail "a reopened direction launched more than once"
 tmux -L my-project-v2 kill-session -t =taken
+# Work pushed to the branch from another cluster reaches the existing worktree
+# before its agent restarts.
+git clone -q -b agent/taken "$T/origin.git" "$T/other" && (cd "$T/other" && echo x > moved.txt && git add moved.txt && git commit -q -m "work elsewhere" && git push -q)
+rm -rf "$T/other"
+cycle "started taken"
+[[ -f .wt/taken/moved.txt ]] || fail "a restarted agent did not get the work pushed to its branch"
+tmux -L my-project-v2 kill-session -t =taken
 git rm -q interns/directions/taken.md && git commit -q -m untaken && git push -q origin main
 
 CLUSTER=elsewhere cycle "stopped lead"   # a second cluster runs no lead
 up lead && fail "a cluster other than LEAD_CLUSTER kept the lead"
-[[ $(launches 9 | wc -l) == 9 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"
+[[ $(launches 10 | wc -l) == 10 ]] || fail "a cluster other than LEAD_CLUSTER launched an agent"
 
 # Two clusters opening one direction: the push that loses removes its worktree
 # and branch and fails, and a win commits a message naming its cluster. A
