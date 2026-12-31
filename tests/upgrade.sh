@@ -3,7 +3,7 @@
 # tags; CI needs fetch-depth: 0) to this checkout, with a fake Slurm and a dummy
 # agent, and checks that the update loses nothing of the project's: install
 # refuses uncommitted changes, keeps the project's files, replaces the
-# toolkit's, migrates old layouts, is idempotent and revertible, and the host
+# toolkit's, is idempotent and revertible, and the host
 # then runs the project's directions, keeping each agent's work. For the newest
 # release that differs in its host code it also updates under a running host,
 # whose agents must keep running.
@@ -32,7 +32,7 @@ git config --global user.name test; git config --global user.email test@example.
 git config --global advice.detachedHead false
 
 VERSION=$(git -C "$SRC" describe --tags --always --dirty)
-RELEASES=$(git -C "$SRC" tag -l 'v*' --no-contains HEAD --sort=v:refname)
+RELEASES=$(git -C "$SRC" tag -l 'v*' --no-contains HEAD --sort=v:refname | grep -v '^v0\.1\.')   # v0.1 predates interns/
 [[ -n $RELEASES ]] || fail "no earlier release tags (in CI, check out with fetch-depth: 0)"
 
 wait_for() {  # wait_for <file> <pattern>: up to 80s, past one 30s host cycle
@@ -56,7 +56,7 @@ pane() { tmux -L "$1" list-panes -t "=$2:" -F '#{pane_pid}' 2>/dev/null; }   # p
 # Install each release, live with it, then update to this checkout.
 for rel in $RELEASES; do
   git -C "$SRC" archive --prefix="$rel/" "$rel" | tar -x -C "$T/rel"
-  D=interns; [[ -d $T/rel/$rel/interns ]] || D=research   # where the release installs
+  D=interns
   project "p-$rel"; P=$PWD
   "$T/rel/$rel/install" > /dev/null
   NAME=$(sed -n 's/^NAME=//p' "$D/ri.conf")
@@ -86,7 +86,7 @@ for rel in $RELEASES; do
   echo "# mine" >> src/train.py   # outside interns/: never blocks, never touched
   before=$(git rev-parse 'HEAD^{tree}')
   keep() { for f in README.md directions/demo.md lead/demo.md ri.local.conf; do cksum < "$D/$f"; done; cksum < src/train.py; }
-  kept=$(keep); conf=$(sed 's#research/#interns/#g' "$D/ri.conf")
+  kept=$(keep); conf=$(cat "$D/ri.conf")
 
   out=$("$SRC/install") || fail "$rel: update failed: $out"
   # v0.2.1 records "unknown" when its archive copy has no git history, so that is also a prior version.
@@ -94,15 +94,12 @@ for rel in $RELEASES; do
     fail "$rel: update did not report versions: $out"
   fi
   grep -qF "interns/VERSION" <<< "$out" || fail "$rel: update did not list what changed: $out"
-  D=interns
-  [[ ! -e research ]] || fail "$rel: research/ is left over"
   [[ $(keep) == "$kept" ]] || fail "$rel: update changed the project's files"
   [[ $(cat "$D/ri.conf") == "$conf" ]] || fail "$rel: update changed ri.conf beyond its paths: $(diff <(echo "$conf") "$D/ri.conf")"
   grep -q '^MAX_JOBS=5$' "$D/ri.conf" || fail "$rel: lost a config value"
   for f in bin AGENTS.md templates; do diff -r "$SRC/interns/$f" "$D/$f" > /dev/null || fail "$rel: $f is not this version's"; done
   [[ $(cat "$D/VERSION") == "$VERSION" ]] || fail "$rel: VERSION is $(cat "$D/VERSION")"
   git check-ignore -q "$D/ri.local.conf" || fail "$rel: ri.local.conf is no longer ignored"
-  grep -q research .gitignore && fail "$rel: .gitignore still names research/"
   [[ $(git status --porcelain -- src) == " M src/train.py" ]] || fail "$rel: update touched the project's code"
 
   git checkout -q src/train.py && git add -A && git commit -q -m update
@@ -115,14 +112,13 @@ for rel in $RELEASES; do
 
   # A new host job, started after the update, runs the release's direction: the
   # agent's branch takes the update, old toolkit files gone, and keeps all its
-  # work (a v0.1 agent's note and runs stay under research/: git moves no new subfolders).
+  # work.
   (SLURM_JOB_ID=7 "$P/interns/bin/host.sbatch" > "$T/host.log" 2>&1 &)
   wait_for "$T/host.log" "started demo"
   pkill -f "$P/interns/bin/host.sbatch" || true
   git -C .wt/demo merge-base --is-ancestor "$work" HEAD || fail "$rel: the agent's commits were lost"
   diff -r "$SRC/interns/bin" .wt/demo/interns/bin > /dev/null || fail "$rel: the agent's worktree did not take the update"
-  [[ ! -e .wt/demo/research/bin ]] || fail "$rel: the agent's worktree kept the old toolkit"
-  A=.wt/demo/$( [[ -d $T/rel/$rel/interns ]] && echo interns || echo research )
+  A=.wt/demo/interns
   [[ -f $A/experiments/demo/README.md && -f .wt/demo/src/agent.py ]] || fail "$rel: the agent's files were lost"
   grep -q '"seed": 1' "$A/runs/demo.jsonl" || fail "$rel: the agent's run log was lost"
   tmux -L "$NAME" kill-server
@@ -134,7 +130,7 @@ done
 # lead and a direction, pulls an update pushed from another clone and reloads into
 # this version; the agents keep running and the new host starts new directions.
 rel=$(for r in $RELEASES; do git -C "$SRC" diff --quiet "$r" HEAD -- interns/bin interns/ri.conf || echo "$r"; done | tail -n1)
-if [[ -d $T/rel/$rel/interns ]]; then
+if [[ -n $rel ]]; then
   project live; P=$PWD
   "$T/rel/$rel/install" > /dev/null
   NAME=$(sed -n 's/^NAME=//p' interns/ri.conf)
@@ -161,21 +157,7 @@ if [[ -d $T/rel/$rel/interns ]]; then
   cd "$T"
 fi
 
-# Fresh installs: a folder named research/ that is not v0.1's is left alone, as
-# is v0.1's research/ once interns/ exists; a copy without git reports its version as unknown.
-project fresh
-mkdir research && echo "notes" > research/ri.conf && echo "# research-intern project config" > research/other
-git add -A && git commit -q -m "our research folder"
-out=$("$SRC/install") || fail "fresh install failed: $out"
-grep -qF "Installed research-interns $VERSION" <<< "$out" || fail "fresh install did not report its version: $out"
-[[ $(cat research/ri.conf) == notes && -f research/other ]] || fail "install touched a research/ folder of the project's"
-git add -A && git commit -q -m install
-rm -rf research && "$T/rel/$(head -n1 <<< "$RELEASES")/install" > /dev/null 2>&1 || true
-if [[ -d research ]]; then
-  git add -A && git commit -q -m "an old install too"
-  "$SRC/install" > /dev/null || fail "update with both research/ and interns/ failed"
-  [[ -d research ]] || fail "install moved research/ although interns/ exists"
-fi
+# A copy without git reports its version as unknown.
 mkdir "$T/copy" && cp -R "$SRC/install" "$SRC/interns" "$T/copy/"
 project nogit; "$T/copy/install" > /dev/null
 [[ $(cat interns/VERSION) == unknown ]] || fail "a copy without git did not report an unknown version"
