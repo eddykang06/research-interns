@@ -265,4 +265,18 @@ grep -q reloading "$T/host.log" || fail "the update did not reload the host"
 rm "$T/job"
 watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when idle: $(tail -n3 "$T/host.log")"
 
+# An agent that exits right after starting is held for NUDGE_MIN minutes (3 s here)
+# before its next start, instead of relaunching every cycle.
+for a in START RESUME; do
+  # shellcheck disable=SC2016  # expands in the agent's shell, not here
+  printf 'AGENT_%s="echo %s \$RI_DIRECTION >> %s/agents.log; if [ \$RI_DIRECTION = crashy ]; then true; else sleep 600; fi #"\n' $a ${a,,} "$T"
+done >> "$T/My_Project.v2/interns/ri.local.conf"
+push "crashy" 'brief crashy active'
+starts() { grep -c "^[a-z]* crashy" "$T/agents.log" || :; }
+(cd "$T/My_Project.v2" && RI_CYCLE=1 RI_MINUTE=1 SLURM_JOB_ID=7 exec interns/bin/host.sbatch > "$T/host.log" 2>&1) & pid=$!
+for _ in $(seq 50); do grep -q "crashy exited right after starting" "$T/host.log" && break; sleep 0.2; done
+sleep 1.5; [[ $(starts) == 1 ]] || fail "a crashing agent was restarted within its hold: $(grep crashy "$T/agents.log")"
+for _ in $(seq 50); do (( $(starts) >= 2 )) && break; sleep 0.2; done
+kill "$pid"; [[ $(starts) == 2 ]] || fail "a held agent was not started again after its hold: $(grep crashy "$T/agents.log")"
+
 echo "smoke test passed"

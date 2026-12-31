@@ -44,19 +44,27 @@ launch() {
   p=$(printf %q "$3")
   tmux new-session -d -s "$1" -c "$2" || return
   tmux send-keys -t "=$1:" "$env; ${!cmd} $p" C-m
-  log "started $1 (${4,,})"
+  log "started $1 (${4,,})"; up[$1]=0
 }
 
+# An agent that exits before it was seen running holds its next start back by
+# NUDGE_MIN minutes, so a crash on start does not relaunch every cycle.
+declare -A up hold   # per agent: seen running since its launch; no start before this many $SECONDS
 alive() {  # alive <direction>: its agent runs; a session left at a bare shell is removed
   local cmd; cmd=$(tmux list-panes -t "=$1:" -F '#{pane_current_command}' 2>/dev/null) || return 1
-  [[ $cmd != "$(basename "$(tmux show -gv default-shell)")" ]] && return
-  tmux kill-session -t "=$1"; log "$1 had exited"; return 1
+  [[ $cmd != "$(basename "$(tmux show -gv default-shell)")" ]] && { up[$1]=1; return; }
+  tmux kill-session -t "=$1"; log "$1 had exited"
+  [[ ${up[$1]:-1} == 1 ]] || {
+    hold[$1]=$(( SECONDS + NUDGE_MIN * ${RI_MINUTE:-60} )); log "$1 exited right after starting; next start in $NUDGE_MIN minutes"
+  }
+  return 1
 }
 
 NEW=$(git rev-parse --path-format=absolute --git-path ri-new)   # directions whose agent was never seen running
 start() {
   local s=$1 wt="$WT/$1" how=RESUME out
   if alive "$s"; then rm -f "$NEW/$s"; return; fi
+  (( SECONDS >= ${hold[$s]:-0} )) || return
   if [[ ! -d $wt ]]; then
     if git show-ref -q "refs/remotes/origin/$BRANCH_PREFIX$s" && [[ $c != "$CLUSTER" ]]; then
       tell "$s runs on another cluster; to move it here, set cluster: $CLUSTER in its brief"; return 1
@@ -118,7 +126,7 @@ while true; do
   if [[ $lead == "$CLUSTER" ]]; then   # one lead per project
     active+="lead "
     if alive lead; then touch "$STARTED"   # until then it starts fresh, then resumes its own conversation
-    else
+    elif (( SECONDS >= ${hold[lead]:-0} )); then
       how=RESUME; [[ -f $STARTED ]] || how=START
       launch lead "$MAIN" "You are the lead agent. Read interns/AGENTS.md and follow it." "$how"
     fi
