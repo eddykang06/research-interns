@@ -266,6 +266,11 @@ grep -q reloading "$T/host.log" || fail "the update did not reload the host"
 rm "$T/job"
 watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when idle: $(tail -n3 "$T/host.log")"
 
+# The lead is told when a direction's note turns promising or blocked, whichever
+# cluster it runs on, once its screen is still.
+watch 10 "nudged lead: demo is now blocked. " 'git clone -q -b agent/demo "$T/origin.git" "$T/n" && (cd "$T/n" && sed -i "s/^status: promising/status: blocked/" interns/experiments/demo/README.md && git commit -qam blocked && git push -q); rm -rf "$T/n"' || fail "the lead was not told a direction turned blocked: $(tail -n3 "$T/host.log")"
+tmux -L my-project-v2 capture-pane -p -t =lead: | grep -qF "demo is now blocked. Follow interns/AGENTS.md." || fail "the lead's session did not get the message"
+
 # Idle nudges back off: with NUDGE_MIN 3 s the first idle nudge comes after 3 s
 # and the next, whose count starts after the prompt echoes, not before 7 s.
 nudges() { grep -c "nudged demo: idle" "$T/host.log" || :; }

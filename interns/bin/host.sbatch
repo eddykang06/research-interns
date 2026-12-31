@@ -11,8 +11,12 @@
 # (opening the direction first if needed). It retypes $PROMPT once the agent's
 # screen is still and one of its jobs ended or AGENTS.md, README.md, its brief
 # or its lead notes changed, or after NUDGE_MIN still minutes with no job queued
-# or running. Any other agent is stopped: its brief was paused, deleted,
-# renamed or moved to another cluster.
+# or running, which doubles after each such nudge that leads to nothing (at
+# most 16 times). On the lead's cluster it also tells the lead when a
+# direction's note turns promising or blocked, on any cluster. An agent that
+# exits right after starting waits NUDGE_MIN minutes for its next start. Any
+# other agent is stopped: its brief was paused, deleted, renamed or moved to
+# another cluster, in which case its jobs here are cancelled.
 # When interns/bin/ or the config changes (an update pulled from origin), it
 # reloads itself in place: the agents keep running.
 # On start it queues its own successor, which runs once this job ends for any
@@ -89,7 +93,7 @@ STARTED=$(git rev-parse --path-format=absolute --git-path ri-lead-started)
 # one of its jobs ended or its instructions changed, or once it has been still
 # NUDGE_MIN minutes with no job queued or running. Each idle nudge that brings no
 # commit or job doubles that wait, up to 16 times NUDGE_MIN.
-declare -A screen still jobs ins due idle head   # per agent; idle: how many idle nudges in a row, head: its branch's last commit
+declare -A screen still jobs ins due idle head note   # per agent; idle: how many idle nudges in a row, head: its branch's last commit
 STATE=$(git rev-parse --path-format=absolute --git-path ri-state)
 [[ -z ${RI_RELOADED:-} ]] || . "$STATE"   # a reload keeps pending wake-ups: no change goes unseen across it
 QUEUE='' TREE=''
@@ -116,12 +120,18 @@ nudge() {
   unset "due[$s]"; still[$s]=$t
 }
 
+lead_still() {  # the lead's screen is unchanged since the last cycle
+  local now; now=$(tmux capture-pane -p -t "=lead:" | cksum)
+  [[ $now == "${screen[lead]:-}" ]] && return
+  screen[lead]=$now; return 1
+}
+
 while true; do
   timeout 60 git fetch -q origin   # a hung fetch must not stall the loop
   git merge -q --ff-only "origin/$BASE" 2>/dev/null || tell "cannot fast-forward $MAIN to origin/$BASE; updates wait until it can"
   if [[ $(version) != "$VERSION" ]]; then
     VERSION=$(version)
-    parses && { log "reloading: interns/ changed"; declare -p screen still jobs ins due idle head > "$STATE"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
+    parses && { log "reloading: interns/ changed"; declare -p screen still jobs ins due idle head note > "$STATE"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
     log "not reloading: a syntax error in interns/bin or the config"
   fi
   active=" "
@@ -141,6 +151,11 @@ while true; do
     [[ $f == *.md && $s != _* ]] || continue
     [[ $s =~ ^[a-z0-9][a-z0-9-]*$ ]] || { tell "ignoring $f: use lowercase letters, digits and hyphens"; continue; }
     st=$(field "$s" status) c=$(field "$s" cluster)
+    if [[ $lead == "$CLUSTER" && $st == active ]]; then   # the lead follows every cluster's directions
+      v=$(field_on "$BRANCH_PREFIX$s" "interns/experiments/$s/README.md" status)
+      [[ -n ${note[$s]+x} && $v != "${note[$s]}" && $v =~ ^(promising|blocked)$ ]] && due[lead]+="$s is now $v. "
+      note[$s]=$v
+    fi
     [[ $st == active || $st == paused ]] || tell "ignoring $f: status is '$st', not active or paused"
     if [[ $st == active && -n $c && $c != "$CLUSTER" && $QUEUE == *"$NAME-$s--"* ]]; then   # moved: its jobs here would be orphaned
       squeue -h -u "$USER" -o '%i %j' | awk -v p="$NAME-$s--" 'index($2, p) == 1 {print $1}' | xargs -r scancel
@@ -150,6 +165,10 @@ while true; do
     active+="$s "
     start "$s" && nudge "$s"
   done < <(git ls-tree --name-only "origin/$BASE" interns/directions/)
+  if [[ -n ${due[lead]:-} ]] && alive lead && lead_still; then   # a direction turned promising or blocked
+    tmux send-keys -t "=lead:" -l "${due[lead]}Follow interns/AGENTS.md."; sleep 1; tmux send-keys -t "=lead:" Enter
+    log "nudged lead: ${due[lead]}"; unset "due[lead]"
+  fi
   for s in $(tmux ls -F '#S' 2>/dev/null); do
     [[ $active == *" $s "* ]] || { tmux kill-session -t "=$s"; log "stopped $s"; }
   done
