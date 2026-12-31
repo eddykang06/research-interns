@@ -152,12 +152,13 @@ up lead && fail "a cluster other than LEAD_CLUSTER kept the lead"
 # Two clusters opening one direction: the push that loses removes its worktree
 # and branch and fails, and a win commits a message naming its cluster. A
 # pre-receive hook stands in for the cluster that pushed first.
+# shellcheck disable=SC2016  # expands in the fake or the watched command, not here
 printf '#!/bin/sh\nwhile read o n r; do [ "$r" = refs/heads/agent/race ] && exit 1; done; exit 0\n' > "$T/origin.git/hooks/pre-receive"
 chmod +x "$T/origin.git/hooks/pre-receive"
 brief race active; git add -A && git commit -q -m race && git push -q origin main
 out=$(interns/bin/open race 2>&1) && fail "open succeeded although its push lost"
 grep -q "another cluster opened race first" <<< "$out" || fail "open did not say it lost the race: $out"
-[[ ! -d .wt/race ]] && ! git rev-parse -q --verify refs/heads/agent/race > /dev/null || fail "a lost open left its worktree or branch"
+if [[ -d .wt/race ]] || git rev-parse -q --verify refs/heads/agent/race > /dev/null; then fail "a lost open left its worktree or branch"; fi
 rm "$T/origin.git/hooks/pre-receive"
 git rm -q interns/directions/race.md && git commit -q -m unrace && git push -q origin main
 git log -1 --format=%s origin/agent/demo | grep -qx "demo: open direction on test" || fail "open's commit did not name its cluster"
@@ -244,6 +245,7 @@ cat > "$T/fake/squeue" <<'SQ'
 case "$*" in *%j*) echo x >> "$HOME/squeue.calls"; [ -f "$HOME/job" ] && { case "$*" in *%i*) printf '99 ';; esac; echo my-project-v2-demo--0101-0000--pilot; } ;; esac
 exit 0
 SQ
+# shellcheck disable=SC2016  # expands in the fake or the watched command, not here
 printf '#!/bin/sh\necho "$@" >> "$HOME/scancel.log"; rm -f "$HOME/job"\n' > "$T/fake/scancel"; chmod +x "$T/fake/scancel"
 echo NUDGE_MIN=3 >> "$T/My_Project.v2/interns/ri.local.conf"
 watch() {  # watch <seconds> <log pattern> [shell command]: run the host loop; the command runs once it has seen two cycles
@@ -268,6 +270,7 @@ watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when id
 
 # The lead is told when a direction's note turns promising or blocked, whichever
 # cluster it runs on, once its screen is still.
+# shellcheck disable=SC2016  # expands in the fake or the watched command, not here
 watch 10 "nudged lead: demo is now blocked. " 'git clone -q -b agent/demo "$T/origin.git" "$T/n" && (cd "$T/n" && sed -i "s/^status: promising/status: blocked/" interns/experiments/demo/README.md && git commit -qam blocked && git push -q); rm -rf "$T/n"' || fail "the lead was not told a direction turned blocked: $(tail -n3 "$T/host.log")"
 tmux -L my-project-v2 capture-pane -p -t =lead: | grep -qF "demo is now blocked. Follow interns/AGENTS.md." || fail "the lead's session did not get the message"
 

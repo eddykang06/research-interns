@@ -95,6 +95,7 @@ STARTED=$(git rev-parse --path-format=absolute --git-path ri-lead-started)
 # commit or job doubles that wait, up to 16 times NUDGE_MIN.
 declare -A screen still jobs ins due idle head note   # per agent; idle: how many idle nudges in a row, head: its branch's last commit
 STATE=$(git rev-parse --path-format=absolute --git-path ri-state)
+# shellcheck source=/dev/null
 [[ -z ${RI_RELOADED:-} ]] || . "$STATE"   # a reload keeps pending wake-ups: no change goes unseen across it
 QUEUE='' TREE=''
 nudge() {
