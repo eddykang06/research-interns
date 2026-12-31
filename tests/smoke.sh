@@ -213,6 +213,11 @@ news; [[ -z $out ]] || fail "news reported deleted notes: $out"
 push "renote" 'note demo "start over"'
 news; has "### interns/lead/demo.md (full text)" "notes written again were not shown in full"; hasnt "use 5 seeds" "old notes came back"
 
+# Tools run from a worktree are the main checkout's copy.
+echo 'echo main-copy-ran' >> "$T/My_Project.v2/interns/bin/status"
+interns/bin/status 2>&1 | grep -qx main-copy-ran || fail "a worktree ran its own, possibly stale, copy of a tool"
+git -C "$T/My_Project.v2" checkout -q interns/bin/status
+
 # status prints one line per direction from origin: the brief's and the note's
 # status, the note's result, and paused briefs as paused. Files starting with _
 # are skipped. A failed fetch says so on stderr and still shows the last fetch.
@@ -254,6 +259,9 @@ watch 8 "nudged demo: a job ended" "rm '$T/job'" || fail "a job's end did not wa
 grep -q "nudged demo: idle" "$T/host.log" && fail "the idle nudge fired before the job's end"
 touch "$T/job"
 watch 8 "nudged demo: new instructions" 'push "steer" "echo Try more. >> interns/directions/demo.md"' || fail "a pushed brief edit did not wake the agent: $(tail -n3 "$T/host.log")"
+# A brief edit that arrives together with a toolkit update, which reloads the host, still wakes the agent.
+watch 8 "nudged demo: new instructions" 'push "steer, update" "echo More. >> interns/directions/demo.md; echo \"# u\" >> interns/bin/submit"' || fail "a reload lost a pending wake-up: $(tail -n3 "$T/host.log")"
+grep -q reloading "$T/host.log" || fail "the update did not reload the host"
 rm "$T/job"
 watch 8 "nudged demo: idle" || fail "an agent with no job was not nudged when idle: $(tail -n3 "$T/host.log")"
 

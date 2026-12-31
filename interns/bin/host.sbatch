@@ -81,6 +81,8 @@ STARTED=$(git rev-parse --path-format=absolute --git-path ri-lead-started)
 # one of its jobs ended or its instructions changed, or once it has been still
 # NUDGE_MIN minutes with no job queued or running.
 declare -A screen still jobs ins due   # per agent
+STATE=$(git rev-parse --path-format=absolute --git-path ri-state)
+[[ -z ${RI_RELOADED:-} ]] || . "$STATE"   # a reload keeps pending wake-ups: no change goes unseen across it
 QUEUE='' TREE=''
 nudge() {
   local s=$1 now n i t
@@ -106,7 +108,7 @@ while true; do
   git merge -q --ff-only "origin/$BASE" 2>/dev/null || tell "cannot fast-forward $MAIN to origin/$BASE; updates wait until it can"
   if [[ $(version) != "$VERSION" ]]; then
     VERSION=$(version)
-    parses && { log "reloading: interns/ changed"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
+    parses && { log "reloading: interns/ changed"; declare -p screen still jobs ins due > "$STATE"; RI_RELOADED=1 exec bash "$RI_BIN/host.sbatch"; }
     log "not reloading: a syntax error in interns/bin or the config"
   fi
   active=" "

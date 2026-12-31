@@ -3,6 +3,8 @@
 
 RI_BIN=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 MAIN=$(cd "$RI_BIN/../.." && cd "$(git rev-parse --git-common-dir)/.." && pwd)
+# A worktree's copy of the tools can be stale: run the main checkout's, which the host keeps current.
+[[ $RI_BIN -ef $MAIN/interns/bin ]] || exec "$MAIN/interns/bin/${0##*/}" "$@"
 
 set -a
 . "$MAIN/interns/ri.conf"
