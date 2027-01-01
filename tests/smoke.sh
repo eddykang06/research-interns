@@ -183,7 +183,7 @@ grep -q 13:00:00 "$T/sbatch.log" && fail "submit passed SBATCH_TIMELIMIT through
 job "--time=60|--mem=8G" > untracked.sbatch
 out=$(DESC=x interns/bin/submit untracked.sbatch 2>&1) && fail "submit accepted an untracked script"
 grep -q "not tracked" <<< "$out" || fail "submit did not say the script is untracked: $out"
-printf '#!/bin/bash\n#SBATCH --time=60\n#SBATCH --mem=8G\ncd "$(dirname "$0")"\necho ran\n' > run.sbatch
+printf '#!/bin/bash\n#SBATCH --time=60\n#SBATCH --mem=8G\necho ran\n' > run.sbatch
 echo "v1" > train.py; git add run.sbatch train.py; git commit -q -m "run"
 echo "v2" > train.py
 out=$(DESC=x interns/bin/submit run.sbatch 2>&1) && fail "submit accepted uncommitted code"
@@ -199,11 +199,11 @@ done
 cmp -s <(head -n3 "$T/sbatch.in") <(head -n3 run.sbatch) || fail "sbatch did not receive the header first"
 grep -q 'diff --quiet' <(sed -n 4p "$T/sbatch.in") || fail "the guard is not the line after the header"
 cmp -s <(sed -n '5,$p' "$T/sbatch.in") <(sed -n '4,$p' run.sbatch) || fail "the guard changed the script's commands"
-[[ $(bash "$T/sbatch.in") == ran ]] || fail "the job did not run on the committed code"
+[[ $(cd / && bash "$T/sbatch.in") == ran ]] || fail "the job did not run on the committed code"
 echo "note" >> interns/experiments/demo/README.md; echo "rule" >> interns/README.md
-[[ $(bash "$T/sbatch.in") == ran ]] || fail "a note edit stopped the job"
+[[ $(cd / && bash "$T/sbatch.in") == ran ]] || fail "a note edit stopped the job"
 echo "v3" > train.py
-out=$(bash "$T/sbatch.in" 2>&1) && fail "the job ran after a code edit"
+out=$(cd / && bash "$T/sbatch.in" 2>&1) && fail "the job ran after a code edit"
 grep -q "code changed since commit" <<< "$out" || fail "the job did not say why it stopped: $out"
 git checkout -q -- train.py interns/experiments/demo/README.md interns/README.md
 bad() { git add bad.sbatch; git commit -q --allow-empty -m bad; if DESC=x interns/bin/submit bad.sbatch > /dev/null 2>&1; then fail "submit accepted: $1"; fi; }
