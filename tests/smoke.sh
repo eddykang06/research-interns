@@ -137,6 +137,9 @@ git clone -q -b agent/taken "$T/origin.git" "$T/other" && (cd "$T/other" && echo
 rm -rf "$T/other"
 cycle "started taken"
 [[ -f .wt/taken/moved.txt ]] || fail "a restarted agent did not get the work pushed to its branch"
+# Killing the session before the agent's shell runs its command loses this
+# launch, and the launch count below comes up one short.
+[[ $(launches 10 | wc -l) == 10 ]] || fail "the direction with work pushed elsewhere did not restart"
 tmux -L my-project-v2 kill-session -t =taken
 git rm -q interns/directions/taken.md && git commit -q -m untaken && git push -q origin main
 
