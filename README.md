@@ -48,7 +48,7 @@ git add interns .gitignore && git commit -m "Add research-interns" && git push
 ```
 
 Fill in `interns/README.md`. This is the project notebook every agent follows: the
-goal, conventions, and resources (e.g. an Overleaf project, a Hugging Face repo).
+goal, conventions, and resources (e.g. a Hugging Face repo).
 Commit and push it. Log in to those services once per cluster (e.g. `hf auth login`).
 
 Then, on the cluster, in an up-to-date clone of the project, run your agent

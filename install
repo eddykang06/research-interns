@@ -30,7 +30,7 @@ if [[ -n $NEW ]]; then
   base=$(git -C "$DST" rev-parse --abbrev-ref HEAD)
   edit "s|^NAME=.*|NAME=$name|; s|^BASE=.*|BASE=$base|" "$DST/interns/ri.conf"
 fi
-for l in .wt/ paper/ .obsidian/ interns/ri.local.conf; do
+for l in .wt/ .obsidian/ interns/ri.local.conf; do
   grep -qxF "$l" "$DST/.gitignore" 2>/dev/null || echo "$l" >> "$DST/.gitignore"
 done
 
