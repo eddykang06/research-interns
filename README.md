@@ -166,6 +166,18 @@ interns/
 Each agent's branch adds its note, `interns/experiments/<direction>/README.md`,
 and its run log, `interns/runs/<direction>.jsonl`, one line per run.
 
+## Reproducibility
+
+`interns/bin/submit` ties every job to a commit. It refuses a script that is
+not committed or code with uncommitted changes (everything except
+the run logs, notes, briefs and the lead's notes, the project notebook, `ri.conf`
+and the toolkit's own files in `interns/`), appends the
+job id, full commit, script, job name and UTC time to the direction's
+`interns/runs/<direction>.jsonl`, and prints the short commit. The job itself
+stops at start if its code differs from that commit. Each result line the code
+writes carries `"job": $SLURM_JOB_ID`, so the lead's audit joins a number to its
+commit, and `git checkout <commit>` reruns the exact code.
+
 ## License
 
 MIT

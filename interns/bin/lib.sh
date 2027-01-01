@@ -18,6 +18,13 @@ set +a
 : "${LEAD_CLUSTER:=}" "${SCRATCH:=}"
 : "${HOST_PARTITION:=}" "${HOST_TIME:=}" "${HOST_CPUS:=2}" "${HOST_MEM:=8G}"
 
+# The code a job runs: the worktree without what agents, the lead and the human
+# write while jobs are queued, or an update brings. The host merges these into a
+# worktree at every agent relaunch, and no job reads them. submit pins a job to it.
+# shellcheck disable=SC2034  # read by submit, which sources this file
+CODE=(. ':!interns/runs' ':!interns/experiments/*/README.md' ':!interns/directions' ':!interns/lead'
+      ':!interns/README.md' ':!interns/ri.conf' ':!interns/AGENTS.md' ':!interns/VERSION' ':!interns/bin' ':!interns/templates')
+
 WT="$MAIN/.wt"                      # one worktree per direction: .wt/<direction>
 HOSTFILE="$HOME/.ri/$NAME.host"     # node running this project's host job
 

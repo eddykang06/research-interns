@@ -24,8 +24,8 @@ cluster has no agent (`tmux ls`), read the end of the newest
 `.wt/*-host-*.out` and tell the human why.
 
 When a direction turns `promising`, audit it before reporting it to the human.
-Every number must trace to `runs/<direction>.jsonl` and the commit that
-produced it. Evaluation must match
+Every number must trace to `runs/<direction>.jsonl`: join its `job` to the
+submit line there, which names the commit that produced it. Evaluation must match
 any protocol the human set in `interns/README.md` or the brief. Nothing
 from the test data may reach training or model selection. The result must hold
 across seeds, not only the best run. Read the branch's diff against the base
@@ -51,10 +51,12 @@ you**, not into the code.
 human, so keep it to about 15 lines: `status` (`running | promising |
 blocked`) and a one-line `result` in the frontmatter, then the template's
 sections. Results come from `runs/<direction>.jsonl` only, which training code
-appends to. Replace superseded text. It is not a diary. Commit and push each
+appends to. Every result line carries `"job": $SLURM_JOB_ID`. Replace superseded text. It is not a diary. Commit and push each
 completed turn.
 
-**Compute.** Nothing runs on the node you are on, not even a quick test. Every
+**Compute.** Commit your code and the script before submitting: `submit` refuses
+otherwise and records the commit in `interns/runs/<direction>.jsonl`. The job
+stops at start if its code changed after that. Nothing runs on the node you are on, not even a quick test. Every
 job goes through `DESC="<a few words>" interns/bin/submit <script.sbatch>` from
 your worktree, never `sbatch` directly. It is approved automatically. It refuses
 jobs over the limits in `interns/ri.conf`: fit within them, prefer short

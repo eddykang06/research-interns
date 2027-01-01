@@ -3,8 +3,10 @@
 #
 # The only sanctioned path from an agent to the Slurm queue. Run it from a
 # direction's worktree. It refuses a job outside the limits in interns/ri.conf,
-# then submits it named after the direction. Agents run
-# without permission prompts, so these limits are the gate.
+# then submits it named after the direction and records the commit it runs.
+# Agents run without permission prompts, so these limits are the gate. The
+# script and the code must be committed: the job stops at start if the code
+# has changed since.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
@@ -64,5 +66,18 @@ elif [[ $GRES == *gpu* ]]; then refuse "cannot read --gres=$GRES; use gpu[:type]
 N_JOBS=$(squeue -h -u "$USER" -o %j | grep -c "^$NAME-$S--" || true)
 (( N_JOBS < MAX_JOBS )) || refuse "$N_JOBS jobs already queued or running for $S (limit $MAX_JOBS)."
 
-OUT=$(sbatch --parsable --job-name="$TAG" "$@" "$SCRIPT")
-echo "submitted $OUT as $TAG"
+# Pin the job to a commit. git -C keeps a --chdir in the script from changing which repository is read.
+WTD=$(git rev-parse --show-toplevel); ABS=$(realpath "$SCRIPT")
+git -C "$WTD" ls-files --error-unmatch -- "$ABS" > /dev/null 2>&1 || refuse "$SCRIPT is not tracked; commit it first."
+git -C "$WTD" diff --quiet HEAD -- "${CODE[@]}" || refuse "uncommitted changes in the code; commit them first."
+COMMIT=$(git -C "$WTD" rev-parse HEAD)
+GUARD="git -C $(printf %q "$WTD") diff --quiet $COMMIT -- $(printf "'%s' " "${CODE[@]}") || { echo 'code changed since commit ${COMMIT:0:12}; job stopped, resubmit' >&2; exit 1; }"
+
+# The guard goes before the script's first command.
+OUT=$(GUARD=$GUARD awk '!d && !/^[[:space:]]*(#|$)/ {print ENVIRON["GUARD"]; d=1} {print}' "$SCRIPT" \
+  | sbatch --parsable --job-name="$TAG" "$@")
+mkdir -p "$WTD/interns/runs"
+REL=${ABS#"$WTD"/}; REL=${REL//\\/\\\\}; REL=${REL//\"/\\\"}   # escaped for JSON
+printf '{"job":%s,"commit":"%s","script":"%s","name":"%s","submitted":"%s"}\n' "${OUT%%;*}" "$COMMIT" \
+  "$REL" "$TAG" "$(date -u +%FT%TZ)" >> "$WTD/interns/runs/$S.jsonl"
+echo "submitted $OUT as $TAG at ${COMMIT:0:7}"

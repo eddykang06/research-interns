@@ -16,7 +16,7 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 
 mkdir "$T/fake"
 # shellcheck disable=SC2016  # expands in the fake, not here
-printf '#!/bin/sh\necho "$@" "${SBATCH_TIMELIMIT:-}" >> "$HOME/sbatch.log"; echo 42\n' > "$T/fake/sbatch"
+printf '#!/bin/sh\necho "$@" "${SBATCH_TIMELIMIT:-}" >> "$HOME/sbatch.log"; case "$*" in *--wrap*) ;; *) cat > "$HOME/sbatch.in" ;; esac; echo 42\n' > "$T/fake/sbatch"
 printf '#!/bin/sh\necho "ClusterName = test"\n' > "$T/fake/scontrol"
 printf '#!/bin/sh\nprintf "short 12:00:00\\nlong* 7-00:00:00\\n"\n' > "$T/fake/sinfo"
 printf '#!/bin/sh\n' > "$T/fake/squeue"
@@ -168,16 +168,45 @@ cd .wt/demo
 [[ -f interns/experiments/demo/README.md ]] || fail "open did not create the report"
 
 job() { printf '#!/bin/bash\n'; tr '|' '\n' <<< "$1" | sed 's/^/#SBATCH /'; }   # | separates header lines
-job "--time=1:00:00|--mem=8G" > ok.sbatch
+jobc() { job "$1" > "$2"; git add "$2"; git commit -q --allow-empty -m "$2"; }   # submit refuses a script that is not committed
+jobc "--time=1:00:00|--mem=8G" ok.sbatch
 DESC=ok interns/bin/submit ok.sbatch | grep -q 'submitted 42' || fail "submit refused a valid job"
 # Trailing comments are not options; a GPU count is read from any gpu[:type][:count] entry.
 for h in "--time=60  # not -t 13:00:00 nor --time=99999|--mem=8G # peak 5G" "--time=60|--mem=8G|--gres=gpu:1,vram:48G" \
          "--time=60|--mem=8G|--gres=gpu:l40s:1" "--time=60|--mem=8G|--gres=vram:48G,gpu:1" "--time=60|--mem=8G|--gres=gpu"; do
-  job "$h" > ok.sbatch; DESC=ok interns/bin/submit ok.sbatch > /dev/null 2>&1 || fail "submit refused: $h"
+  jobc "$h" ok.sbatch; DESC=ok interns/bin/submit ok.sbatch > /dev/null 2>&1 || fail "submit refused: $h"
 done
 SBATCH_TIMELIMIT=13:00:00 DESC=ok interns/bin/submit ok.sbatch > /dev/null
 grep -q 13:00:00 "$T/sbatch.log" && fail "submit passed SBATCH_TIMELIMIT through"
-bad() { if DESC=x interns/bin/submit bad.sbatch > /dev/null 2>&1; then fail "submit accepted: $1"; fi; }
+# A job is tied to a commit: submit refuses an untracked script and uncommitted
+# code, records the commit, and the job stops if the code changed before it started.
+job "--time=60|--mem=8G" > untracked.sbatch
+out=$(DESC=x interns/bin/submit untracked.sbatch 2>&1) && fail "submit accepted an untracked script"
+grep -q "not tracked" <<< "$out" || fail "submit did not say the script is untracked: $out"
+printf '#!/bin/bash\n#SBATCH --time=60\n#SBATCH --mem=8G\necho ran\n' > run.sbatch
+echo "v1" > train.py; git add run.sbatch train.py; git commit -q -m "run"
+echo "v2" > train.py
+out=$(DESC=x interns/bin/submit run.sbatch 2>&1) && fail "submit accepted uncommitted code"
+grep -q "uncommitted" <<< "$out" || fail "submit did not say the code is uncommitted: $out"
+git commit -q -am "train v2"
+out=$(DESC=x interns/bin/submit run.sbatch) || fail "submit refused committed code"
+grep -q " at $(git rev-parse --short=7 HEAD)\$" <<< "$out" || fail "submit did not print the short commit: $out"
+line=$(tail -n1 interns/runs/demo.jsonl)
+for f in '"job":42' "\"commit\":\"$(git rev-parse HEAD)\"" '"script":"run.sbatch"' '"name":"my-project-v2-demo--' '"submitted":"20'; do
+  grep -qF "$f" <<< "$line" || fail "run line lacks $f: $line"
+done
+# The guard sits after the #SBATCH header, where Slurm still reads the limits, and before the first command.
+cmp -s <(head -n3 "$T/sbatch.in") <(head -n3 run.sbatch) || fail "sbatch did not receive the header first"
+grep -q 'diff --quiet' <(sed -n 4p "$T/sbatch.in") || fail "the guard is not the line after the header"
+cmp -s <(sed -n '5,$p' "$T/sbatch.in") <(sed -n '4,$p' run.sbatch) || fail "the guard changed the script's commands"
+[[ $(cd / && bash "$T/sbatch.in") == ran ]] || fail "the job did not run on the committed code"
+echo "note" >> interns/experiments/demo/README.md; echo "rule" >> interns/README.md
+[[ $(cd / && bash "$T/sbatch.in") == ran ]] || fail "a note edit stopped the job"
+echo "v3" > train.py
+out=$(cd / && bash "$T/sbatch.in" 2>&1) && fail "the job ran after a code edit"
+grep -q "code changed since commit" <<< "$out" || fail "the job did not say why it stopped: $out"
+git checkout -q -- train.py interns/experiments/demo/README.md interns/README.md
+bad() { git add bad.sbatch; git commit -q --allow-empty -m bad; if DESC=x interns/bin/submit bad.sbatch > /dev/null 2>&1; then fail "submit accepted: $1"; fi; }
 for h in "--mem=8G" "--time=13:00:00|--mem=8G" "--time=60|--mem=100G" "--time=60|--mem=8G|--array=1-2" \
          "--time=0|--mem=8G" "--time=60|--mem=0" "--time=60|--mem=8G --time=13:00:00" "--time=13:00:00 # 1 h|--mem=8G" \
          "--time=60|--mem=8G|--gres=gpu:2,vram:48G" "--time=60|--mem=8G|--gres=gpu:l40s:2" "--time=60|--mem=8G|--gres=vram:48G,gpu:2" \
