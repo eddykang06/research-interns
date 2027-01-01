@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# review <direction>
+# Shows in a pager, from origin, what an agent changed since you last reviewed
+# the direction: its commits, the code diff (stat, then patch), then the diff
+# of its note and run log. Then records the branch head as reviewed, in this
+# clone only. The first review starts where the branch left the base. Runs in
+# any clone, needs no Slurm and spends no agent tokens.
+set -uo pipefail
+. "$(dirname "$0")/lib.sh"
+
+d=${1:-}; [[ $d =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "usage: review <direction>"
+cd "$MAIN" || exit 1
+timeout 20 git fetch -q origin 2>/dev/null || echo "could not fetch; reviewing what was last fetched" >&2
+b=origin/$BRANCH_PREFIX$d
+head=$(git rev-parse -q --verify "$b") || die "no branch $b"
+mark=$(git rev-parse --git-path "ri-reviewed-$d")
+from=$(cat "$mark" 2>/dev/null)
+git merge-base --is-ancestor "${from:-none}" "$head" 2>/dev/null || from=$(git merge-base "origin/$BASE" "$head")
+[[ $from == "$head" ]] && { echo "$d: nothing new since your last review"; exit 0; }
+
+g=(git); [[ -t 1 ]] && g+=(-c color.ui=always)
+{
+  "${g[@]}" log --format='%h %s (%cr)' "$from..$head"
+  "${g[@]}" diff --stat "$from" "$head" -- "${CODE[@]}"
+  "${g[@]}" diff "$from" "$head" -- "${CODE[@]}"
+  "${g[@]}" diff "$from" "$head" -- "interns/experiments/$d/README.md" "interns/runs/$d.jsonl"
+} | less -FRX
+echo "$head" > "$mark"

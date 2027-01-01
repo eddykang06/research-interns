@@ -269,6 +269,14 @@ grep -q "could not fetch" <<< "$out" || fail "status did not report a failed fet
 grep -qE '^demo +active +promising' <<< "$out" || fail "status did not show the last fetched state: $out"
 mv "$T/gone.git" "$T/origin.git"
 
+# review shows an agent's new code once, then says nothing is new.
+echo "print('v2')" > train.py
+git add train.py && git commit -q -m "agent change" && git push -q origin HEAD:agent/demo
+out=$(interns/bin/review demo 2>&1) || fail "review failed: $out"
+grep -q "+print('v2')" <<< "$out" || fail "review did not show the agent's new code: $out"
+out=$(interns/bin/review demo 2>&1) || fail "second review failed: $out"
+grep -q "nothing new" <<< "$out" || fail "a second review did not say nothing is new: $out"
+
 # Wake-ups: an agent is prompted once its screen is still and a job of its ended
 # or its instructions changed, not on a timer while a job is queued or running.
 # The fake squeue lists a job of demo while $T/job exists and counts its calls.
