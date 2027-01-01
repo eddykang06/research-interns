@@ -77,6 +77,7 @@ GUARD="git -C $(printf %q "$WTD") diff --quiet $COMMIT -- $(printf "'%s' " "${CO
 OUT=$(GUARD=$GUARD awk '!d && !/^[[:space:]]*(#|$)/ {print ENVIRON["GUARD"]; d=1} {print}' "$SCRIPT" \
   | sbatch --parsable --job-name="$TAG" "$@")
 mkdir -p "$WTD/interns/runs"
+REL=${ABS#"$WTD"/}; REL=${REL//\\/\\\\}; REL=${REL//\"/\\\"}   # escaped for JSON
 printf '{"job":%s,"commit":"%s","script":"%s","name":"%s","submitted":"%s"}\n' "${OUT%%;*}" "$COMMIT" \
-  "$(sed 's/[\\"]/\\&/g' <<< "${ABS#"$WTD"/}")" "$TAG" "$(date -u +%FT%TZ)" >> "$WTD/interns/runs/$S.jsonl"
+  "$REL" "$TAG" "$(date -u +%FT%TZ)" >> "$WTD/interns/runs/$S.jsonl"
 echo "submitted $OUT as $TAG at ${COMMIT:0:7}"

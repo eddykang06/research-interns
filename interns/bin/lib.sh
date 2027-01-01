@@ -21,6 +21,7 @@ set +a
 # The code a job runs: the worktree without what agents, the lead and the human
 # write while jobs are queued, or an update brings. The host merges these into a
 # worktree at every agent relaunch, and no job reads them. submit pins a job to it.
+# shellcheck disable=SC2034  # read by submit, which sources this file
 CODE=(. ':!interns/runs' ':!interns/experiments/*/README.md' ':!interns/directions' ':!interns/lead'
       ':!interns/README.md' ':!interns/ri.conf' ':!interns/AGENTS.md' ':!interns/VERSION' ':!interns/bin' ':!interns/templates')
 
