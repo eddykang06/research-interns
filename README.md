@@ -78,6 +78,8 @@ follows you.
 
 **See how directions are doing.** `interns/bin/status` prints one line per direction from origin: the brief's and the note's status, when its branch last moved and the note's result. It runs in any clone, laptop included.
 
+**Review what an agent changed.** `interns/bin/review <direction>` shows, in a pager, the direction's commits since your last review, then the code diff and the diff of its note and run log. It reads git only, so no agent summarizes it and no tokens are spent. The first review starts where the branch left `main`. It runs in any clone, laptop included.
+
 **Talk to the agents.** On the cluster, run `interns/bin/attach` in the
 project's clone to talk to the lead agent. `Ctrl-b s` switches to any other
 agent and `Ctrl-b d` detaches. An agent that exits is restarted and resumes its
@@ -160,7 +162,7 @@ interns/
   directions/    your briefs
   lead/          the lead's notes to each direction
   templates/     the note template
-  bin/           host, attach, submit, news, open, status
+  bin/           host, attach, submit, news, open, status, review
 ```
 
 Each agent's branch adds its note, `interns/experiments/<direction>/README.md`,
