@@ -64,14 +64,16 @@ interns/bin/host
 The first run asks which partition the host job should use and saves it. The
 first run for the project also makes this cluster the one that runs the lead.
 
-To type `interns host`, `interns attach` and so on instead of the full path, add
-this line to `~/.bashrc` on the cluster and to `~/.zshrc` on your Mac, then open
-a new shell. It runs the commands of whichever project clone you are in, and
-`interns` alone lists them.
+To shorten the commands, run this once on the cluster and once on your Mac. It
+adds an `interns` command to your shell profile.
 
 ```bash
-alias interns='"$(git rev-parse --show-toplevel)/interns/bin/interns"'
+echo 'interns() { "$(git rev-parse --show-toplevel)/interns/bin/interns" "$@"; }' >> ~/.${SHELL##*/}rc
 ```
+
+Then, in a new terminal inside any project clone, `interns attach` runs
+`interns/bin/attach`, and so on for every command below. `interns` alone lists
+them.
 
 ## Usage
 
