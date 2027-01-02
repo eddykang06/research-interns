@@ -42,7 +42,7 @@ On your laptop (macOS, Linux or WSL), the toolkit needs bash 3.2 or newer and gi
 On your laptop, in your project repo:
 
 ```bash
-git clone --depth 1 --branch v0.2.1 https://github.com/eddykang06/research-interns ~/research-interns
+git clone --depth 1 --branch v0.3.0 https://github.com/eddykang06/research-interns ~/research-interns
 ~/research-interns/install
 ```
 
