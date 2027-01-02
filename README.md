@@ -35,27 +35,29 @@ itself unchanged.
 
 ## Quick start
 
-On your laptop, the toolkit needs bash 3.2 or newer and git 2.31 or newer. On the
-cluster, it needs bash 4.0 or newer, git 2.31 or newer,
+On your laptop (macOS, Linux or WSL), the toolkit needs bash 3.2 or newer and git
+2.31 or newer. On the cluster, it needs bash 4.0 or newer, git 2.31 or newer,
 [tmux](https://github.com/tmux/tmux/wiki/Installing) 2.1 or newer, and Slurm.
 
-In your project repo:
+On your laptop, in your project repo:
 
 ```bash
 git clone --depth 1 --branch v0.2.1 https://github.com/eddykang06/research-interns ~/research-interns
 ~/research-interns/install
+```
+
+Fill in `interns/README.md`, the project notebook every agent follows: the goal,
+conventions, and resources (e.g. a Hugging Face repo). Then commit and push:
+
+```bash
 git add interns .gitignore && git commit -m "Add research-interns" && git push
 ```
 
-Fill in `interns/README.md`. This is the project notebook every agent follows: the
-goal, conventions, and resources (e.g. a Hugging Face repo).
-Commit and push it. Log in to those services once per cluster (e.g. `hf auth login`).
-
-Then, on the cluster, in an up-to-date clone of the project, run your agent
-once (for example `claude`) and accept its first-run prompts, such as trusting
-the folder. Log it in with a long-lived token in your shell profile (for Claude
-Code, `claude setup-token`), since interactive logins expire. Then start the
-host job:
+On the cluster, in an up-to-date clone of the project, run your agent once (for
+example `claude`) and accept its first-run prompts, such as trusting the folder.
+Log it in with a long-lived token in your shell profile (for Claude Code,
+`claude setup-token`), since interactive logins expire, and log in to the
+services your notebook names (e.g. `hf auth login`). Then start the host job:
 
 ```bash
 interns/bin/host
@@ -63,6 +65,10 @@ interns/bin/host
 
 The first run asks which partition the host job should use and saves it. The
 first run for the project also makes this cluster the one that runs the lead.
+
+`install` and the first `interns/bin/host` also add an `interns` command to your
+shell profile. In a new terminal inside any project clone, `interns status` then
+runs `interns/bin/status`, and so on. `interns` alone lists the commands.
 
 ## Usage
 
@@ -76,11 +82,11 @@ is prompted within a minute and receives the change as a diff. The lead steers t
 `interns/lead/<direction>.md` instead, and where the two conflict, the agent
 follows you.
 
-**See how directions are doing.** `interns/bin/status` prints one line per direction from origin: the brief's and the note's status, when its branch last moved and the note's result. It runs in any clone, laptop included.
+**See how directions are doing.** `interns status` prints one line per direction from origin: the brief's and the note's status, when its branch last moved and the note's result. It runs in any clone, laptop included.
 
-**Review what an agent changed.** `interns/bin/review <direction>` shows, in a pager, the direction's commits since your last review, then the code diff and the diff of its note and run log. It reads git only, so no agent summarizes it and no tokens are spent. The first review starts where the branch left `main`. It runs in any clone, laptop included.
+**Review what an agent changed.** `interns review <direction>` shows, in a pager, the direction's commits since your last review, then the code diff and the diff of its note and run log. It reads git only, so no agent summarizes it and no tokens are spent. The first review starts where the branch left `main`. It runs in any clone, laptop included.
 
-**Talk to the agents.** On the cluster, run `interns/bin/attach` in the
+**Talk to the agents.** On the cluster, run `interns attach` in the
 project's clone to talk to the lead agent. `Ctrl-b s` switches to any other
 agent and `Ctrl-b d` detaches. An agent that exits is restarted and resumes its
 conversation.
@@ -114,7 +120,7 @@ run from their worktrees use the host's updated copy at once. To undo an
 update, revert that commit.
 
 **Restart or stop.** The host job keeps a successor queued, so it comes back on
-its own after a time limit or node failure. Rerun `interns/bin/host` only to
+its own after a time limit or node failure. Rerun `interns host` only to
 change the host job's partition, time or resources. It replaces the job, and
 the agents resume once the new one starts. To stop everything,
 `scancel -n <NAME>-host`.
@@ -162,7 +168,7 @@ interns/
   directions/    your briefs
   lead/          the lead's notes to each direction
   templates/     the note template
-  bin/           host, attach, submit, news, open, status, review
+  bin/           interns, host, attach, submit, news, open, status, review
 ```
 
 Each agent's branch adds its note, `interns/experiments/<direction>/README.md`,

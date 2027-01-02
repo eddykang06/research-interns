@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# interns [command] [args...]
+# Runs interns/bin/<command> with the remaining arguments, so `interns review demo`
+# is `interns/bin/review demo`. Alone, it lists the commands.
+#
+# interns --add-to-shell
+# Adds an `interns` function to ~/.bashrc or ~/.zshrc, once, which runs this
+# script in whichever project clone the shell is in. install and the first run
+# of host call it, so `interns` works by name on the laptop and the cluster.
+
+# The scripts beside this file: the function calls it by its real path, not
+# through a symlink.
+BIN=$(dirname "$0")
+# Commands are the executable scripts, not helpers such as lib.sh or
+# host.sbatch, and never a path.
+is_cmd() { [[ $1 != *[./]* && $1 != interns && -x $BIN/$1 ]]; }
+usage() {
+  echo "usage: interns <command> [args...], with <command> one of:"
+  for f in "$BIN"/*; do is_cmd "${f##*/}" && echo "  ${f##*/}"; done
+}
+
+if [[ ${1:-} == --add-to-shell ]]; then
+  # shellcheck disable=SC2016  # expands when the function runs, in the current clone
+  line='interns() { "$(git rev-parse --show-toplevel)/interns/bin/interns" "$@"; }'
+  rc=~/.${SHELL##*/}rc
+  case $rc in
+    */.bashrc|*/.zshrc)
+      grep -qsxF "$line" "$rc" && exit 0
+      echo "$line" >> "$rc"
+      echo "added the interns command to $rc. In a new terminal, interns lists the commands." ;;
+    *) echo "to run commands as interns <command>, add this line to your shell profile: $line" ;;
+  esac
+  exit 0
+fi
+
+[[ $# -gt 0 ]] || { usage; exit 0; }
+cmd=$1; shift
+is_cmd "$cmd" && exec "$BIN/$cmd" "$@"
+{ echo "interns: no command $cmd"; usage; } >&2
+exit 1

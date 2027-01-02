@@ -8,7 +8,7 @@ set -euo pipefail
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 unset TMUX   # else tmux ignores TMUX_TMPDIR and uses the caller's server
-export HOME=$T PATH="$T/fake:$PATH" TMUX_TMPDIR=$T
+export HOME=$T PATH="$T/fake:$PATH" TMUX_TMPDIR=$T SHELL=/bin/bash
 # Host loops outlive the script that started them, so every exit kills them and
 # waits for them to stop writing before $T is removed.
 trap 'kill $(jobs -p) 2>/dev/null || :; wait 2>/dev/null || :; tmux -L my-project-v2 kill-server 2>/dev/null || :; rm -rf "$T"' EXIT
@@ -42,12 +42,33 @@ err=$("$SRC/install" 2>&1 >/dev/null) || fail "reinstall failed: $err"
 [[ -z $err ]] || fail "a reinstall printed on stderr: $err"
 for f in AGENTS.md templates/experiment.md; do cmp -s "interns/$f" "$SRC/interns/$f" || fail "reinstall did not replace $f"; done
 for f in README.md ri.conf directions/_example.md lead/ghost.md; do tail -n1 "interns/$f" | grep -qx '# local edit' || fail "reinstall overwrote $f"; done
+
+# `interns <command> [args]` runs interns/bin/<command> with those arguments, and
+# `interns` alone lists the commands, not the helpers. Copies of the scripts
+# that print how they were run stand in for them.
+cmds="attach host news open review status submit"
+[[ $(interns/bin/interns | sed 1d | xargs) == "$cmds" ]] || fail "interns did not list the commands: $(interns/bin/interns)"
+cp -R interns/bin "$T/bin"
+for c in $cmds; do
+  # shellcheck disable=SC2016  # expands in the copy, not here
+  sed -i '1a echo "${0##*/} $# $*"; exit' "$T/bin/$c"
+  out=$("$T/bin/interns" "$c" demo 'two words') || fail "interns $c failed: $out"
+  [[ $out == "$c 2 demo two words" ]] || fail "interns $c did not run $c with its arguments: $out"
+done
+"$T/bin/interns" lib.sh 2>/dev/null && fail "interns ran a helper"
+# install adds the interns command to the shell profile once (it has run twice),
+# and the host's first run adds it on a cluster. It runs the current clone's commands.
+[[ $(grep -c '^interns()' "$T/.bashrc") == 1 ]] || fail "install did not add the interns command once: $(cat "$T/.bashrc")"
+[[ $(bash -c '. ~/.bashrc && interns') == "usage: interns "* ]] || fail "the interns command in ~/.bashrc did not run interns"
+rm "$T/.bashrc"
+
 brief() { sed "s/status: paused/status: $2/" interns/directions/_example.md > "interns/directions/$1.md"; }
 brief demo active; brief two 'active  '; brief 'Not a name' active; brief typo Active
 git add -A && git commit -q -m setup && git push -q origin main
 
 echo | interns/bin/host > /dev/null
 grep -qx 'HOST_PARTITION=long' interns/ri.local.conf || fail "host did not pick the longest partition"
+[[ $(grep -c '^interns()' "$T/.bashrc") == 1 ]] || fail "host's first run did not add the interns command"
 git show origin/main:interns/ri.conf | grep -qx 'LEAD_CLUSTER=test' || fail "host did not claim the lead for its cluster"
 
 # Host cycles with a dummy agent: the lead and active briefs start and a
