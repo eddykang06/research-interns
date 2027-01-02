@@ -4,7 +4,8 @@
 # running, the new job waits for it to end and the old one is cancelled, which
 # restarts the agents (they resume). Updates need no restart: the running host
 # reloads itself. Rerun this only to change the host job's resources. The first run on
-# a cluster asks which partition to use and saves it in interns/ri.local.conf.
+# a cluster asks which partition to use, saves it in interns/ri.local.conf and adds
+# the interns command to your shell profile, once.
 # The first run of the project, on any cluster, makes that cluster the one that
 # runs the lead agent: it sets LEAD_CLUSTER in interns/ri.conf and pushes it.
 # To stop the host: scancel -n <NAME>-host
@@ -21,6 +22,7 @@ if [[ -z $HOST_PARTITION ]]; then
   [[ -n $HOST_TIME ]] || die "no partition $HOST_PARTITION"
   printf 'HOST_PARTITION=%s\nHOST_TIME=%s\n' "$HOST_PARTITION" "$HOST_TIME" >> "$MAIN/interns/ri.local.conf"
   echo "saved to interns/ri.local.conf"
+  "$RI_BIN/interns" --add-to-shell
   echo "If you have not yet, run your agent once in $MAIN and accept its first-run prompts (such as trusting the folder); agents stall on them."
 fi
 
