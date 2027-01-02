@@ -17,6 +17,10 @@ dirty=$(git -C "$DST" status --porcelain -- interns)
 [[ -z $dirty ]] || { printf 'install: commit or stash your changes first:\n%s\n' "$dirty" >&2; exit 1; }
 
 NEW=$([[ -f $DST/interns/ri.conf ]] || echo 1)
+# symbolic-ref, unlike rev-parse, also names the branch of a repo with no commits
+# yet, such as a fresh clone of an empty GitHub repo. Checked before any copy.
+[[ -z $NEW ]] || base=$(git -C "$DST" symbolic-ref -q --short HEAD) \
+  || { echo "install: check out the branch you write briefs on first" >&2; exit 1; }
 WAS=$(cat "$DST/interns/VERSION" 2>/dev/null || echo "an earlier version")
 mkdir -p "$DST/interns"
 for f in "$SRC"/*; do
@@ -31,7 +35,6 @@ done
 
 if [[ -n $NEW ]]; then
   name=$(basename "$DST" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' - | sed 's/^-*//; s/-*$//')
-  base=$(git -C "$DST" rev-parse --abbrev-ref HEAD)
   # -i.bak, then rm, works with both GNU and BSD sed
   sed -i.bak -E "s|^NAME=.*|NAME=$name|; s|^BASE=.*|BASE=$base|" "$DST/interns/ri.conf" && rm "$DST/interns/ri.conf.bak"
   echo "Installed research-interns $VERSION in $DST. Commit and push it, then on

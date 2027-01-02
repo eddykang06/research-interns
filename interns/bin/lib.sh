@@ -30,6 +30,14 @@ HOSTFILE="$HOME/.ri/$NAME.host"     # node running this project's host job
 
 die() { echo "$*" >&2; exit 1; }
 
+# macOS has no timeout: there a fetch runs without a time limit.
+command -v timeout > /dev/null || timeout() { shift; "$@"; }
+
+# A direction names its tmux session, beside the lead's, and prefixes its job
+# names as <NAME>-<direction>--, so it is never lead, holds no -- and does not
+# end in -: no direction's jobs can then be read as another's.
+is_direction() { [[ $1 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && $1 != lead ]]; }
+
 # Each project's agents live on their own tmux server, named $NAME, in one
 # session per direction (<direction>) plus `lead`.
 tmux() { command tmux -L "$NAME" "$@"; }

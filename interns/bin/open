@@ -10,7 +10,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 S="${1:-}"
-[[ $S =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "usage: open <direction>  (lowercase letters, digits, hyphens)"
+is_direction "$S" || die "usage: open <direction>  (lowercase letters and digits joined by single hyphens, other than lead)"
 BRANCH="$BRANCH_PREFIX$S"
 cd "$MAIN"
 
