@@ -36,7 +36,7 @@ itself unchanged.
 ## Quick start
 
 On your laptop (macOS, Linux or WSL), the toolkit needs bash 3.2 or newer and git
-2.31 or newer. On the cluster, it needs bash 4.0 or newer, git 2.31 or newer,
+2.31 or newer. On the cluster, it needs bash 4.2 or newer, git 2.31 or newer,
 [tmux](https://github.com/tmux/tmux/wiki/Installing) 2.1 or newer, and Slurm.
 
 On your laptop, in your project repo:

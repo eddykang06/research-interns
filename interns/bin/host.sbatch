@@ -150,7 +150,7 @@ while true; do
   while read -r f; do
     s=$(basename "$f" .md)
     [[ $f == *.md && $s != _* ]] || continue
-    [[ $s =~ ^[a-z0-9][a-z0-9-]*$ ]] || { tell "ignoring $f: use lowercase letters, digits and hyphens"; continue; }
+    is_direction "$s" || { tell "ignoring $f: name it with lowercase letters and digits joined by single hyphens, other than lead"; continue; }
     st=$(field "$s" status) c=$(field "$s" cluster)
     if [[ $lead == "$CLUSTER" && $st == active ]]; then   # the lead follows every cluster's directions
       v=$(field_on "$BRANCH_PREFIX$s" "interns/experiments/$s/README.md" status)

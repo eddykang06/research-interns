@@ -31,6 +31,15 @@ git commit -q --allow-empty -m init && git push -q origin main
 [[ -z $("$SRC/install" 2>&1 >/dev/null) ]] || fail "a fresh install printed on stderr"
 grep -qx 'NAME=my-project-v2' interns/ri.conf || fail "install did not set a clean NAME"
 grep -qx '.wt/' .gitignore || fail "install did not update .gitignore"
+# install reads the branch of a repo with no commits yet, such as a new one or a
+# fresh clone of an empty one, and on a detached HEAD refuses before writing anything.
+git init -q -b main "$T/empty"
+"$SRC/install" "$T/empty" > /dev/null || fail "install failed in a repo with no commits"
+[[ $(grep -E '^(NAME|BASE)=' "$T/empty/interns/ri.conf" | xargs) == "NAME=empty BASE=main" ]] || fail "install in a repo with no commits did not set NAME and BASE"
+git clone -q "$T/origin.git" "$T/detached" && git -C "$T/detached" checkout -q --detach
+"$SRC/install" "$T/detached" > /dev/null 2>&1 && fail "install ran on a detached HEAD"
+[[ -e $T/detached/interns ]] && fail "install on a detached HEAD left interns/"
+rm -rf "$T/empty" "$T/detached"
 git add -A && git commit -q -m install
 # Reinstall replaces the toolkit's files and keeps the project's. ghost is the
 # lead's notes to a direction with no brief, written like an active brief: it
@@ -64,6 +73,9 @@ rm "$T/.bashrc"
 
 brief() { sed "s/status: paused/status: $2/" interns/directions/_example.md > "interns/directions/$1.md"; }
 brief demo active; brief two 'active  '; brief 'Not a name' active; brief typo Active
+# demo--x's job names would start with demo's (my-project-v2-demo--), and lead
+# is the lead's session: neither is a direction.
+brief demo--x active; brief lead active
 git add -A && git commit -q -m setup && git push -q origin main
 
 echo | interns/bin/host > /dev/null
@@ -98,6 +110,8 @@ grep -q "wrap exec bash $PWD/interns/bin/host.sbatch" "$T/sbatch.log" || fail "h
 grep -q usage "$T/host.log" && fail "host tried to open a brief with an invalid name"
 grep -q "ignoring interns/directions/Not a name.md" "$T/host.log" || fail "host did not report a brief with an invalid name"
 grep -q "ignoring interns/directions/typo.md: status is 'Active'" "$T/host.log" || fail "host did not report an unknown status"
+for s in demo--x lead; do grep -q "ignoring interns/directions/$s.md" "$T/host.log" || fail "host did not refuse a brief named $s"; done
+up demo--x && fail "host started demo--x"
 grep -q "ignoring.*_example" "$T/host.log" && fail "host reported the example brief"
 [[ $(launches 3 | sort) == $'start demo\nstart lead\nstart two' ]] || fail "first launches were not fresh starts"
 brief demo paused; git rm -q interns/directions/two.md
@@ -284,6 +298,11 @@ out=$(interns/bin/status 2>&1) || fail "status failed: $out"
 grep -qE '^demo +active +promising .*0.412 val loss vs 0.455 baseline$' <<< "$out" || fail "status did not show the promising note: $out"
 grep -qE '^nap +paused' <<< "$out" || fail "status did not show a paused brief as paused: $out"
 grep -q _example <<< "$out" && fail "status listed the example brief: $out"
+# macOS has no timeout: status still fetches there. $T/nt holds every command but timeout.
+mkdir "$T/nt"; for f in /usr/bin/* /bin/*; do [[ ${f##*/} == timeout ]] || ln -sf "$f" "$T/nt/"; done
+update 'brief far paused && git add interns/directions/far.md'
+out=$(PATH="$T/nt" interns/bin/status 2>&1) || fail "status failed without timeout: $out"
+grep -qE '^far +paused' <<< "$out" || fail "status did not fetch without timeout: $out"
 mv "$T/origin.git" "$T/gone.git"
 out=$(interns/bin/status 2>&1) || fail "status failed without origin: $out"
 grep -q "could not fetch" <<< "$out" || fail "status did not report a failed fetch: $out"
