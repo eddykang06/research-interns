@@ -42,6 +42,21 @@ err=$("$SRC/install" 2>&1 >/dev/null) || fail "reinstall failed: $err"
 [[ -z $err ]] || fail "a reinstall printed on stderr: $err"
 for f in AGENTS.md templates/experiment.md; do cmp -s "interns/$f" "$SRC/interns/$f" || fail "reinstall did not replace $f"; done
 for f in README.md ri.conf directions/_example.md lead/ghost.md; do tail -n1 "interns/$f" | grep -qx '# local edit' || fail "reinstall overwrote $f"; done
+
+# `interns <command> [args]` runs interns/bin/<command> with those arguments, and
+# `interns` alone lists the commands, not the helpers. Copies of the scripts
+# that print how they were run stand in for them.
+cmds="attach host news open review status submit"
+[[ $(interns/bin/interns | sed 1d | xargs) == "$cmds" ]] || fail "interns did not list the commands: $(interns/bin/interns)"
+cp -R interns/bin "$T/bin"
+for c in $cmds; do
+  # shellcheck disable=SC2016  # expands in the copy, not here
+  sed -i '1a echo "${0##*/} $# $*"; exit' "$T/bin/$c"
+  out=$("$T/bin/interns" "$c" demo 'two words') || fail "interns $c failed: $out"
+  [[ $out == "$c 2 demo two words" ]] || fail "interns $c did not run $c with its arguments: $out"
+done
+"$T/bin/interns" lib.sh 2>/dev/null && fail "interns ran a helper"
+
 brief() { sed "s/status: paused/status: $2/" interns/directions/_example.md > "interns/directions/$1.md"; }
 brief demo active; brief two 'active  '; brief 'Not a name' active; brief typo Active
 git add -A && git commit -q -m setup && git push -q origin main
