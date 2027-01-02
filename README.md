@@ -68,7 +68,8 @@ To shorten the commands, run this once on the cluster and once on your Mac. It
 adds an `interns` command to your shell profile.
 
 ```bash
-echo 'interns() { "$(git rev-parse --show-toplevel)/interns/bin/interns" "$@"; }' >> ~/.${SHELL##*/}rc
+echo 'interns() { "$(git rev-parse --show-toplevel)/interns/bin/interns" "$@"; }' \
+  >> ~/.${SHELL##*/}rc
 ```
 
 Then, in a new terminal inside any project clone, `interns attach` runs
