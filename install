@@ -16,26 +16,24 @@ VERSION=unknown
 dirty=$(git -C "$DST" status --porcelain -- interns)
 [[ -z $dirty ]] || { printf 'install: commit or stash your changes first:\n%s\n' "$dirty" >&2; exit 1; }
 
-edit() { sed -i.bak -E "$1" "$2" && rm "$2.bak"; }   # portable sed -i
 NEW=$([[ -f $DST/interns/ri.conf ]] || echo 1)
 WAS=$(cat "$DST/interns/VERSION" 2>/dev/null || echo "an earlier version")
 mkdir -p "$DST/interns"
-for f in bin AGENTS.md templates; do
-  rm -rf "${DST:?}/interns/$f"
-  cp -R "$SRC/$f" "$DST/interns/$f"
+for f in "$SRC"/*; do
+  d=$DST/interns/${f##*/}
+  case ${f##*/} in bin|AGENTS.md|templates) rm -rf "$d" ;; esac
+  [[ -e $d ]] || cp -R "$f" "$d"
 done
-for f in "$SRC"/*; do [[ -e $DST/interns/${f##*/} ]] || cp -R "$f" "$DST/interns/"; done
 echo "$VERSION" > "$DST/interns/VERSION"
-if [[ -n $NEW ]]; then
-  name=$(basename "$DST" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' - | sed 's/^-*//; s/-*$//')
-  base=$(git -C "$DST" rev-parse --abbrev-ref HEAD)
-  edit "s|^NAME=.*|NAME=$name|; s|^BASE=.*|BASE=$base|" "$DST/interns/ri.conf"
-fi
 for l in .wt/ .obsidian/ interns/ri.local.conf; do
   grep -qxF "$l" "$DST/.gitignore" 2>/dev/null || echo "$l" >> "$DST/.gitignore"
 done
 
 if [[ -n $NEW ]]; then
+  name=$(basename "$DST" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9\n' - | sed 's/^-*//; s/-*$//')
+  base=$(git -C "$DST" rev-parse --abbrev-ref HEAD)
+  # -i.bak, then rm, works with both GNU and BSD sed
+  sed -i.bak -E "s|^NAME=.*|NAME=$name|; s|^BASE=.*|BASE=$base|" "$DST/interns/ri.conf" && rm "$DST/interns/ri.conf.bak"
   echo "Installed research-interns $VERSION in $DST. Commit and push it, then on
 the cluster run interns/bin/host from a clone of the project."
 else
